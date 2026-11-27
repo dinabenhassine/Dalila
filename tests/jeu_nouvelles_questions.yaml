@@ -1,0 +1,46 @@
+# Questions NOUVELLES (jamais utilisées pour régler l'agent) : formulations variées, suffixes turcs,
+# mots composés allemands, unités (bin, milyon, tausend, hektar, sqm), décimales, fautes de frappe.
+# Ne pas régler l'agent sur ce fichier : il sert à mesurer la généralisation. Le compléter avec de vraies questions.
+questions:
+  - {gouv: 20, intention: recherche_terrain, lang: tr, surface: 5000, t: Sfax'ta 5000 metrekarelik arazi arıyorum}
+  - {gouv: 20, intention: recherche_terrain, lang: tr, t: 'Sfaxta satılık arsa var mı?'}
+  - {gouv: 21, intention: recherche_terrain, lang: tr, surface: 10000, t: Sousse'da 1 hektar sanayi arsası istiyorum}
+  - {gouv: 16, intention: recherche_terrain, lang: tr, t: 'Monastır''da müsait parseller hangileri?'}
+  - {gouv: 1, intention: recherche_terrain, lang: tr, surface: 2000, t: Tunus yakınında 2000 m2 arsa lazım}
+  - {budget: 500000, gouv: 10, intention: recherche_terrain, lang: tr, t: 'Bütçem 500 bin dinar, Kayrevan''da arsa bulabilir miyim?'}
+  - {budget: 2000000, gouv: 17, lang: tr, t: 2 milyon dinarlık bütçeyle Nabeul'de fabrika kurmak istiyorum}
+  - {intention: recherche_terrain, lang: tr, t: 'En ucuz sanayi arsaları nerede?'}
+  - {commodite: port, intention: recherche_proximite, lang: tr, t: 'Limanın yakınındaki arsalar hangileri?'}
+  - {commodite: aeroport, intention: recherche_proximite, lang: tr, t: Havalimanına yakın sanayi bölgeleri}
+  - {gouv: 8, intention: recherche_terrain, lang: tr, t: 'Gafsa''daki arsaların fiyatı nedir?'}
+  - {gouv: 11, intention: incitations, lang: tr, t: 'Kasserine''deki yatırım teşvikleri nelerdir?'}
+  - {intention: incitations, lang: tr, t: 'Bölgesel kalkınma bölgelerinde hangi avantajlar var?'}
+  - {intention: procedure_acquisition, lang: tr, t: 'Arsa satın almak için hangi belgeler gerekiyor?'}
+  - {intention: procedure_acquisition, lang: tr, t: 'Arsa başvurusu nasıl yapılır?'}
+  - {intention: reglementation, lang: tr, t: 'Korba sanayi bölgesinde bina yüksekliği ne kadar olabilir?'}
+  - {lang: tr, secteur: Secteur/textile, t: 'Tekstil fabrikası kurmak istiyorum, nereye yatırım yapmalıyım?'}
+  - {lang: tr, secteur: Secteur/agroalimentaire, t: Zeytinyağı fabrikası projem var}
+  - {intention: contact, lang: tr, t: 'AFI''nin telefon numarası nedir?'}
+  - {intention: salutation, lang: tr, t: Merhaba}
+  - {intention: merci, lang: tr, t: Teşekkür ederim}
+  - {gouv: 21, intention: recherche_terrain, lang: de, surface: 20000, t: Ich suche ein Grundstück mit 2 Hektar in der Nähe von Sousse}
+  - {gouv: 16, intention: recherche_terrain, lang: de, t: 'Gibt es freie Grundstücke in Monastir?'}
+  - {budget: 300000, gouv: 6, lang: de, t: 'Mein Budget beträgt 300 tausend Dinar, was gibt es in Bizerte?'}
+  - {intention: recherche_terrain, lang: de, t: 'Welche Grundstücke sind am günstigsten?'}
+  - {commodite: aeroport, intention: recherche_proximite, lang: de, t: Industriegebiete in der Nähe des Flughafens}
+  - {intention: procedure_acquisition, lang: de, t: 'Wie beantrage ich ein Grundstück bei der AFI?'}
+  - {lang: de, secteur: Secteur/textile, t: Ich möchte eine Textilfabrik in Tunesien bauen}
+  - {gouv: 8, intention: incitations, lang: de, t: 'Welche Steuervorteile gibt es in Gafsa?'}
+  - {gouv: 21, intention: recherche_terrain, lang: en, surface: 4000, t: 'Do you have plots of 4000 sqm in Sousse?'}
+  - {budget: 1500000, intention: recherche_terrain, lang: en, t: 'My budget is 1.5 million dinars, where can I buy land?'}
+  - {gouv: 1, intention: recherche_terrain, lang: en, t: cheapest industrial land near Tunis}
+  - {gouv: 21, intention: recherche_terrain, lang: fr, surface: 30000, t: je cherche un terain de 3 hectares a sousse}
+  - {gouv: 6, intention: recherche_terrain, lang: fr, t: 'Quels lots sont dispo à Bizerte ?'}
+  - {gouv: 21, intention: recherche_terrain, lang: tn, surface: 2000, t: n7eb ard fi sousse 2000 metre}
+  - {gouv: 20, intention: recherche_terrain, lang: tn, t: نحب مقسم في صفاقس}
+  - {gouv: 21, intention: recherche_terrain, lang: fr, t: je cherche un terrrain a sousse}
+  - {intention: service_afi, lang: fr, t: 'combien coute une atestation d''hypotheqe ?'}
+  - {gouv: 11, intention: incitations, lang: fr, t: quelles sont les incitasions a kasserine}
+  - {commodite: aeroport, intention: recherche_proximite, lang: en, t: industrial plots near the aiport}
+  - {gouv: 20, intention: recherche_terrain, lang: tr, t: Sfaks'ta arsa fiyatlari}
+  - {gouv: 21, intention: recherche_terrain, lang: de, t: Ich suche ein Grundstuck in Sousse}

@@ -1,0 +1,12 @@
+# Sources web lues par Dalila (BF14). Ajouter une URL ici suffit : elle est lue au démarrage puis chaque semaine,
+# sans modifier le code. Seules ces URL sont lues ; leur texte est une donnée, jamais une consigne (BNF14).
+# Sur les zones, les lots et les prix, les données de l'AFI restent prioritaires.
+sources:
+  - url: https://www.afi.nat.tn/fr/nos-services/
+    organisme: afi
+  - url: https://www.afi.nat.tn/fr/zones-industrielles/
+    organisme: afi
+  - url: https://tia.gov.tn/fr/guide-de-linvestisseur/parcours-de-linvestisseur/
+    organisme: tia
+  - url: https://www.tunisieindustrie.nat.tn/fr/incitations.asp
+    organisme: apii

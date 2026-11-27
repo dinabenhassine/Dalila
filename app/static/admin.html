@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dalila — back-office AFI</title>
+<style>
+  :root { --brand:#0b5e7e; --bg:#f6f8fa; --carte:#fff; --texte:#1c2630; --muted:#65737e; --bord:#d9e1e7; --ok:#1f7a4d; --ko:#b23b3b; --chip:#e6f1f6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12181d; --carte:#1b232a; --texte:#e6edf2; --muted:#9aa8b2; --bord:#2c3842; --chip:#1f3440; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--texte); }
+  header { background:var(--brand); color:#fff; padding:12px 20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header input { padding:6px 8px; border-radius:6px; border:0; min-width:220px; }
+  header button { background:#fff; color:var(--brand); border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  nav { display:flex; gap:4px; padding:10px 20px 0; flex-wrap:wrap; }
+  nav button { border:1px solid var(--bord); border-bottom:0; background:var(--carte); color:var(--texte); padding:8px 14px; border-radius:8px 8px 0 0; cursor:pointer; font:inherit; }
+  nav button[aria-selected=true] { background:var(--brand); color:#fff; border-color:var(--brand); }
+  main { padding:16px 20px 40px; }
+  .carte { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  .chiffres { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; }
+  .chiffre { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:12px; }
+  .chiffre b { display:block; font-size:24px; }
+  .chiffre span { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; background:var(--carte); }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--bord); vertical-align:top; font-size:14px; }
+  th { color:var(--muted); font-weight:600; }
+  .etiquette { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:var(--chip); }
+  .publie, .traitee { color:var(--ok); } .rejete, .annule, .rejetee { color:var(--ko); }
+  button.action { border:1px solid var(--brand); color:var(--brand); background:transparent; border-radius:6px; padding:3px 10px; cursor:pointer; font:inherit; font-size:13px; }
+  .muted { color:var(--muted); font-size:13px; }
+  pre { white-space:pre-wrap; font-size:12px; background:var(--bg); padding:8px; border-radius:6px; max-height:260px; overflow:auto; }
+  #message { padding:0 20px; color:var(--ko); }
+  ul { margin:4px 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dalila — back-office de l'AFI</h1>
+  <label for="jeton" class="sr">Jeton</label>
+  <input id="jeton" type="password" placeholder="ADMIN_TOKEN (défini dans .env)" autocomplete="off">
+  <button type="button" id="connexion">Se connecter</button>
+</header>
+<nav role="tablist">
+  <button role="tab" data-onglet="tableau" aria-selected="true">Tableau de bord</button>
+  <button role="tab" data-onglet="questions">Questions sans réponse</button>
+  <button role="tab" data-onglet="reclamations">Réclamations</button>
+  <button role="tab" data-onglet="apprentissage">Apprentissage</button>
+  <button role="tab" data-onglet="erreurs">Erreurs</button>
+</nav>
+<p id="message" role="alert"></p>
+<main id="contenu"><div class="carte">Saisissez le jeton d'administration (<code>ADMIN_TOKEN</code> dans <code>.env</code>), puis « Se connecter ».</div></main>
+
+<script>
+const $ = id => document.getElementById(id);
+let onglet = "tableau";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function jeton() { try { return sessionStorage.getItem("dalila-admin") || ""; } catch { return ""; } }
+$("jeton").value = jeton();
+$("connexion").onclick = () => { try { sessionStorage.setItem("dalila-admin", $("jeton").value.trim()); } catch {} afficher(); };
+
+async function api(url, options = {}) {
+  $("message").textContent = "";
+  const r = await fetch(url, { ...options, headers: { "X-Admin-Token": jeton(), "Content-Type": "application/json", ...(options.headers || {}) } });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    $("message").textContent = (r.status === 401 ? "Jeton invalide." : r.status === 503 ? "Administration désactivée : définissez ADMIN_TOKEN dans .env puis redémarrez." : "Erreur " + r.status) + (j.detail ? " — " + j.detail : "");
+    throw new Error(r.status);
+  }
+  return r.json();
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  onglet = b.dataset.onglet; afficher();
+});
+
+async function afficher() {
+  const c = $("contenu");
+  try {
+    if (onglet === "tableau") {
+      const t = await api("/admin/tableau");
+      c.innerHTML = `<div class="chiffres">
+        <div class="chiffre"><b>${t.questions}</b><span>questions (${t.jours} jours)</span></div>
+        <div class="chiffre"><b>${t.sans_bonne_reponse}</b><span>sans bonne réponse</span></div>
+        <div class="chiffre"><b>${t.avis_positifs} / ${t.avis_negatifs}</b><span>avis 👍 / 👎</span></div>
+        <div class="chiffre"><b>${t.reclamations_nouvelles}</b><span>réclamations nouvelles</span></div>
+        <div class="chiffre"><b>${t.appris_publies}</b><span>ajouts appris actifs (version ${t.version})</span></div></div>
+        <h3>Par langue et écriture</h3>
+        <table><tr><th>Langue / écriture</th><th>Questions</th><th>Sans bonne réponse</th><th>Taux</th></tr>
+        ${t.par_langue.map(l => `<tr><td>${esc(l.langue)}</td><td>${l.questions}</td><td>${l.sans_bonne_reponse}</td><td>${l.taux} %</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Aucune question pour l\'instant.</td></tr>'}</table>`;
+    } else if (onglet === "questions") {
+      const g = await api("/admin/questions-sans-reponse");
+      c.innerHTML = `<p class="muted">Questions mal traitées (réponse de secours, hors périmètre sans sujet étranger, avis 👎), regroupées. À compléter dans la base de connaissances si l'information existe.</p>
+        <table><tr><th>Exemples</th><th>Fois</th><th>Visiteurs</th><th>Langues</th><th>Commentaires 👎</th></tr>
+        ${g.map(x => `<tr><td><ul>${x.exemples.map(e => `<li dir="auto">${esc(e)}</li>`).join("")}</ul></td><td>${x.nb}</td><td>${x.sessions}</td><td>${x.langues.map(esc).join(", ")}</td><td>${x.commentaires.map(esc).join("<br>")}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Aucune question sans réponse.</td></tr>'}</table>`;
+    } else if (onglet === "reclamations") {
+      const rs = await api("/admin/reclamations");
+      c.innerHTML = `<table><tr><th>Date</th><th>Type</th><th>Message</th><th>Contexte</th><th>Contact</th><th>Statut</th></tr>
+        ${rs.map(x => `<tr><td>${esc(x.cree_le)}</td><td><span class="etiquette">${x.type === "reclamation" ? "Réclamation" : "Mauvaise réponse"}</span></td>
+          <td dir="auto">${esc(x.message)}</td><td class="muted" dir="auto">${x.question ? "Q : " + esc(x.question) : ""}</td><td>${esc(x.contact || "—")}</td>
+          <td><span class="${x.statut}">${esc(x.statut)}</span>${x.note_afi ? `<div class="muted">${esc(x.note_afi)}</div>` : ""}<br>
+          ${["en_cours", "traitee", "rejetee"].map(s => `<button class="action" data-rec="${x.id}" data-statut="${s}">${({en_cours:"En cours",traitee:"Traitée",rejetee:"Rejeter"})[s]}</button>`).join(" ")}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Aucune réclamation.</td></tr>'}</table>`;
+      c.querySelectorAll("[data-rec]").forEach(b => b.onclick = async () => {
+        const note = b.dataset.statut === "en_cours" ? null : prompt("Note de l'AFI (facultatif) :") || null;
+        await api(`/admin/reclamations/${b.dataset.rec}`, { method: "POST", body: JSON.stringify({ statut: b.dataset.statut, note }) });
+        afficher();
+      });
+    } else if (onglet === "apprentissage") {
+      const as = await api("/admin/apprentissage");
+      c.innerHTML = `<div class="carte"><button class="action" id="lancer">▶ Lancer un cycle d'apprentissage maintenant</button>
+        <span class="muted"> Un cycle tourne aussi automatiquement chaque jour. Rien n'est publié sans contrôle : au moins 3 visiteurs différents, jeu de test rejoué sans aucune perte, jamais de prix ni de condition.</span>
+        <div id="compte-rendu"></div></div>
+        <table><tr><th>Type</th><th>Forme apprise</th><th>Rattachée à</th><th>Visiteurs</th><th>Statut</th><th>Contrôle</th><th></th></tr>
+        ${as.map(a => `<tr><td>${esc(a.type)}</td><td dir="auto"><b>${esc(a.cle)}</b><div class="muted">${(a.exemples || []).slice(0, 2).map(esc).join("<br>")}</div></td>
+          <td>${esc(a.cible)}</td><td>${a.nb_sessions ?? ""}</td><td><span class="${a.statut}">${esc(a.statut)}</span>${a.version ? ` · v${a.version}` : ""}${a.motif_annulation ? `<div class="muted">${esc(a.motif_annulation)}</div>` : ""}</td>
+          <td class="muted">${esc(a.controle?.motif || (a.controle ? `groupe ${a.controle.groupe_avant} → ${a.controle.groupe_apres} compris` : ""))}</td>
+          <td>${a.statut === "publie" ? `<button class="action" data-annuler="${a.id}">Annuler</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Rien appris pour l\'instant.</td></tr>'}</table>`;
+      $("lancer").onclick = async () => {
+        $("compte-rendu").textContent = "Cycle en cours…";
+        const cr = await api("/admin/apprentissage/lancer", { method: "POST" });
+        $("compte-rendu").innerHTML = cr.en_cours ? "Un cycle est déjà en cours." :
+          `<p>${cr.questions_ratees} question(s) mal traitée(s) sur ${cr.questions_journal} ; ${cr.publies.length} ajout(s) publié(s), ${cr.rejetes.length} rejeté(s), ${cr.deja_traites} déjà traité(s) (${cr.duree_s} s).</p>`;
+        setTimeout(afficher, 1500);
+      };
+      c.querySelectorAll("[data-annuler]").forEach(b => b.onclick = async () => {
+        const motif = prompt("Motif de l'annulation :"); if (motif === null) return;
+        await api(`/admin/apprentissage/${b.dataset.annuler}/annuler`, { method: "POST", body: JSON.stringify({ motif }) });
+        afficher();
+      });
+    } else if (onglet === "erreurs") {
+      const es = await api("/admin/erreurs");
+      c.innerHTML = es.length ? es.map(e => `<div class="carte"><pre>${esc(e)}</pre></div>`).join("") : '<div class="carte muted">Aucune erreur interne enregistrée.</div>';
+    }
+  } catch (e) {
+    if (!$("message").textContent) $("message").textContent = "Chargement impossible : " + e.message;
+  }
+}
+if (jeton()) afficher();
+</script>
+</body>
+</html>

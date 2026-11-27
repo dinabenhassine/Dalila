@@ -1,0 +1,530 @@
+"""Décision et rédaction : une fonction par intention (agent à outils, BF4, BF6, BF10, BF22, BF23).
+
+Chaque réponse suit la règle de la présentation Dalila : des lots réels, le prix et la disponibilité issus des
+données, les avantages applicables, la prochaine étape proposée, et la source de l'information.
+"""
+from dataclasses import dataclass, field
+
+from app import llm
+from app.config import get_settings
+from app.metier.donnees import Zone, referentiel
+from app.metier.recherche_texte import zones_avec_cahier
+from app.metier import outils, regles
+from app.nlp.comprehension import SERVICES_BANQUE, SERVICES_DOCUMENT, Analyse
+from app.nlp.lexique import EXPANSION_FR, FORME_FR
+from app.nlp.normalise import normalise
+from app.redaction.textes import M, SERVICES_NOMS, nom_service, nombre, t
+from app.referentiel import GOUVERNORATS
+
+
+@dataclass
+class Reponse:
+    message: str
+    source: str
+    action: str | None = None
+    faits: list[str] = field(default_factory=list)  # textes sources (contrôle des chiffres)
+    ref: str | None = None  # document qui a servi à répondre (K19, S5, U12, C…, A3) : journal et apprentissage
+
+
+# ---------------------------------------------------------------------------- utilitaires de rédaction
+def _zone_tag(z: Zone) -> str:
+    return f"[[ZONE:{z.id}:{z.nom}]]"
+
+
+def _gouv(z: Zone, v: str) -> str:
+    fr, ar = GOUVERNORATS.get(z.gouv_id, ("?", "?"))
+    return ar if v in ("ar", "tn", "dz", "ly") else fr
+
+
+def _prix(z: Zone, v: str) -> str:
+    return f"{nombre(z.prix_m2, v)} DT/m²" if z.prix_m2 else t("prix_sur_demande", v)
+
+
+def _choix(*libelles: str) -> str:
+    return "\n".join(f"[[CHOIX:{l}]]" for l in libelles)
+
+
+def _officiel(texte_fr: str, v: str) -> tuple[str, bool]:
+    """Texte officiel dans la langue du visiteur si une traduction fiable existe, sinon en français."""
+    if v == "fr":
+        return texte_fr, True
+    traduit = llm.traduire(texte_fr, v)
+    if not traduit and v in ("tn", "dz", "ly", "tn_az", "dz_az", "ly_az"):
+        # Pas de version dans le dialecte : l'arabe standard est compris partout, mieux que le français.
+        traduit = llm.traduire(texte_fr, "ar")
+    if traduit:
+        return f"{t('traduction_note', v)}\n{traduit}", True
+    return f"{t('traduction_indisponible', v)}\n{texte_fr}", False
+
+
+def _sans_source(texte: str) -> tuple[str, str | None]:
+    """Sépare « (Source : …) » final du corps d'une connaissance."""
+    i = texte.rfind("(Source")
+    return (texte[:i].strip(), texte[i:].strip(" ()").replace("Source :", "").strip()) if i > 0 else (texte.strip(), None)
+
+
+def _lieu_texte(a: Analyse, v: str) -> str:
+    ref = referentiel()
+    if a.zones:
+        return ", ".join(ref.zones[z].nom for z in a.zones if z in ref.zones)
+    if a.gouvernorats:
+        return ", ".join(GOUVERNORATS[g][1 if v in ("ar", "tn", "dz", "ly") else 0] for g in a.gouvernorats)
+    return t("toute_tunisie", v)
+
+
+def _contact(v: str) -> str:
+    return f"{t('relais_humain', v)}\n{get_settings().afi_contact}"
+
+
+def _choix_surfaces(v: str) -> str:
+    return _choix(*(t("environ_m2", v, surface=nombre(s, v)) for s in (1000, 3000, 5000, 10000)), t("peu_importe", v))
+
+
+def _choix_gouvernorats(v: str) -> str:
+    ref = referentiel()
+    compte: dict[int, int] = {}
+    for z in ref.zones.values():
+        compte[z.gouv_id] = compte.get(z.gouv_id, 0) + len(z.lots_disponibles)
+    top = sorted(compte, key=lambda g: -compte[g])[:5]
+    return _choix(*(GOUVERNORATS[g][1 if v in ("ar", "tn", "dz", "ly") else 0] for g in top), t("peu_importe", v))
+
+
+# ---------------------------------------------------------------------------- intentions
+def salutation(a: Analyse, v: str) -> Reponse:
+    return Reponse(t("salutation", v), "base")
+
+
+def merci(a: Analyse, v: str) -> Reponse:
+    return Reponse(t("merci", v), "base")
+
+
+def confidentialite(a: Analyse, v: str) -> Reponse:
+    return Reponse(f"{t('confidentialite', v)}\n\n{_contact(v)}", "base")
+
+
+def contact(a: Analyse, v: str) -> Reponse:
+    return Reponse(f"{t('contact_intro', v)}\n{get_settings().afi_contact}", "connaissance",
+                   faits=[get_settings().afi_contact])
+
+
+def recherche_terrain(a: Analyse, v: str, moins_cher: bool = False, forcer: bool = False) -> Reponse:
+    moins_cher = moins_cher or "Acte/comparer" in a.concepts
+    if not (a.gouvernorats or a.zones or a.surface_m2 or forcer):
+        return Reponse(f"{t('question_lieu', v)}\n{_choix_gouvernorats(v)}", "base")
+    lieu_demande = bool(a.gouvernorats or a.zones)
+    if lieu_demande and not outils.zones_ciblees(a.gouvernorats, a.zones):
+        # Gouvernorat sans zone de l'AFI (ex. Gafsa) : on le dit, puis on propose ailleurs au lieu d'un silence.
+        entete = t("aucune_zone_lieu", v, lieu=_lieu_texte(a, v))
+        autres, _ = outils.rechercher_lots([], [], a.surface_m2, a.budget_dt, a.commodite, moins_cher, limite=4)
+        if not autres:
+            return Reponse(f"{entete}\n\n{_contact(v)}", "lots")
+        lignes = [entete, "", t("lots_entete", v, critere=t("toute_tunisie", v))] + [_ligne_lot(r, a, v) for r in autres]
+        return _fin_recherche(lignes, autres, a, v)
+    res, exacte = outils.rechercher_lots(a.gouvernorats, a.zones, a.surface_m2, a.budget_dt, a.commodite, moins_cher)
+    critere = ", ".join(x for x in (t("environ_m2", v, surface=nombre(a.surface_m2, v)) if a.surface_m2 else "",
+                                    _lieu_texte(a, v)) if x)
+    if not res:
+        if lieu_demande:
+            # Aucun lot ici (ex. Ben Arous) : on le dit, puis on propose ce qui existe ailleurs.
+            autres, _ = outils.rechercher_lots([], [], a.surface_m2, a.budget_dt, a.commodite, moins_cher, limite=4)
+            if autres:
+                lignes = [f"{_lieu_texte(a, v)} — {t('aucun_lot', v)}", "",
+                          t("lots_entete", v, critere=t("toute_tunisie", v))] + [_ligne_lot(r, a, v) for r in autres]
+                return _fin_recherche(lignes, autres, a, v)
+        return Reponse(f"{t('aucun_lot', v)}\n\n{_contact(v)}", "lots")
+    lignes = [t("lots_entete", v, critere=critere)]
+    ailleurs: list = []
+    if a.surface_m2 and not exacte:
+        loin = lieu_demande and res[0].ecart > 0.5
+        if loin:
+            # Rien n'approche la superficie demandée dans ce lieu : on le dit clairement et on cherche ailleurs.
+            plus_grand = max(l.surface for z in outils.zones_ciblees(a.gouvernorats, a.zones) for l in z.lots_disponibles)
+            lignes.insert(0, t("plus_grand_lot", v, lieu=_lieu_texte(a, v), max=nombre(plus_grand, v),
+                               surface=nombre(a.surface_m2, v)))
+            ici = {r.zone.id for r in res}
+            autres, _ = outils.rechercher_lots([], [], a.surface_m2, a.budget_dt, a.commodite, moins_cher, limite=8)
+            ailleurs = [r for r in autres if r.zone.id not in ici and r.ecart <= 0.5][:3]
+            res = res[:2]
+        else:
+            lignes.insert(0, t("plus_proches_surface", v))
+    lignes += [_ligne_lot(r, a, v) for r in res]
+    if ailleurs:
+        lignes += ["", t("ailleurs_surface", v, surface=nombre(a.surface_m2, v))] + [_ligne_lot(r, a, v) for r in ailleurs]
+    return _fin_recherche(lignes, res + ailleurs, a, v)
+
+
+def _ligne_lot(r, a: Analyse, v: str) -> str:
+    km = r.zone.commodites.get(a.commodite, ("", None))[1] if a.commodite else None
+    extra = f" — {t('c_' + a.commodite, v)} {t('a_km', v, km=nombre(km, v))}" if km is not None else ""
+    return (f"- [[LOT:{r.lot.id}:Lot {r.lot.numero}]] — {nombre(r.lot.surface, v)} m² — {_zone_tag(r.zone)} "
+            f"({_gouv(r.zone, v)}) — {_prix(r.zone, v)}{extra}")
+
+
+def _fin_recherche(lignes: list[str], res: list, a: Analyse, v: str) -> Reponse:
+    zones = list(dict.fromkeys(r.zone.id for r in res))
+    dr = [referentiel().zones[z] for z in zones if referentiel().zones[z].dev_regional]
+    if dr:
+        lignes.append("\n" + t("dr_note", v, zones=", ".join(
+            f"{z.nom} — {t('zone_dr', v, g=z.groupe)}" if z.groupe else z.nom for z in dr)))
+    lignes.append("\n" + t("avertissement_prix", v))
+    lignes.append("\n" + t("proposer_pieces", v))
+    lignes.append(_choix(t("choix_pieces", v), t("choix_avantages", v)))
+    if not a.surface_m2:
+        lignes.append("\n" + t("question_surface", v) + "\n" + _choix_surfaces(v))
+    return Reponse("\n".join(lignes), "lots", action=f"ouvrir_zone:{zones[0]}" if len(zones) == 1 else None)
+
+
+def comparaison(a: Analyse, v: str) -> Reponse:
+    moins_cher = "Acte/comparer" in a.concepts and len(a.zones) < 2
+    if a.surface_m2 or moins_cher:
+        return recherche_terrain(a, v, moins_cher=True)
+    zones = outils.zones_ciblees(a.gouvernorats, a.zones)
+    zones = sorted((z for z in zones if z.lots_disponibles), key=lambda z: (z.prix_m2 or 10**6))[:6]
+    if not zones:
+        return Reponse(f"{t('aucun_lot', v)}\n\n{_contact(v)}", "zone")
+    return Reponse("\n\n".join(_resume_zone(z, v) for z in zones) + "\n\n" + t("avertissement_prix", v), "zone")
+
+
+def _resume_zone(z: Zone, v: str) -> str:
+    l = [f"{_zone_tag(z)} — {t('zone_gouv', v, gouv=_gouv(z, v))}", t("zone_prix", v, prix=_prix(z, v)),
+         t("zone_dispo", v, n=len(z.lots_disponibles), surface=nombre(z.surface_disponible, v)),
+         t("zone_dr", v, g=z.groupe) if z.dev_regional and z.groupe else t("zone_littoral", v)]
+    acces = [f"{t('c_' + c, v)} {t('a_km', v, km=nombre(z.commodites[c][1], v))}"
+             for c in ("port", "aeroport", "autoroute", "gare") if c in z.commodites and z.commodites[c][1]]
+    if acces:
+        l.append(f"{t('zone_acces', v)} : " + " ; ".join(acces))
+    return "\n".join(l)
+
+
+def fiche_zone(a: Analyse, v: str) -> Reponse:
+    z = referentiel().zones[a.zones[0]]
+    msg = _resume_zone(z, v)
+    docs = [d for d in z.documents if d[0] in ("cahier_charges", "plan_lotissement")]
+    if docs:
+        base = get_settings().documents_base_url
+        msg += f"\n{t('zone_docs', v)} :\n" + "\n".join(f"[[PDF:{base}{d[1]}:{d[2]}]]" for d in docs)
+    msg += "\n\n" + t("avertissement_prix", v) + "\n" + _choix(t("choix_pieces", v), t("choix_avantages", v))
+    return Reponse(msg, "zone", action=f"ouvrir_zone:{z.id}")
+
+
+def recherche_proximite(a: Analyse, v: str) -> Reponse:
+    c = a.commodite or "port"
+    res = outils.zones_proches(c, a.gouvernorats)
+    if not res:
+        return Reponse(f"{t('aucun_lot', v)}\n\n{_contact(v)}", "proximite")
+    lignes = [t("proximite_entete", v, commodite=t("c_" + c, v))]
+    for z, libelle, km in res:
+        lignes.append(f"- {_zone_tag(z)} ({_gouv(z, v)}) — {libelle} {t('a_km', v, km=nombre(km, v))} — "
+                      f"{t('lots_dispo_n', v, n=len(z.lots_disponibles))} — {_prix(z, v)}")
+    lignes.append("\n" + t("avertissement_prix", v))
+    lignes.append("\n" + t("question_surface", v) + "\n" + _choix_surfaces(v))
+    return Reponse("\n".join(lignes), "proximite")
+
+
+def incitations(a: Analyse, v: str) -> Reponse:
+    lignes, faits = [], []
+    if "fonds_propres" in a.themes and not (a.gouvernorats or a.zones):
+        fp = regles.FONDS_PROPRES
+        return Reponse(t("fonds_propres", v, min=fp["minimum_pct"], petit=fp["petit_projet_pct"],
+                         seuil=fp["seuil_petit_projet_mdt"]) + f"\n\n{t('source', v)} : "
+                       f"{regles.SOURCES['apii_declaration'][0]} — {regles.SOURCES['apii_declaration'][1]}", "connaissance")
+    zones = outils.zones_ciblees(a.gouvernorats, a.zones) if (a.gouvernorats or a.zones) else []
+    groupes_vus = set()
+    if (a.gouvernorats or a.zones) and not zones:
+        lignes.append(t("aucune_zone_lieu", v, lieu=_lieu_texte(a, v)))  # ex. Gafsa : pas de réponse générique muette
+    if zones:
+        for z in zones:
+            inc = outils.incitations_zone(z)
+            cle = z.groupe if inc else "littoral"
+            if cle in groupes_vus:
+                continue
+            groupes_vus.add(cle)
+            noms = ", ".join(_zone_tag(x) for x in zones if (x.groupe if outils.incitations_zone(x) else "littoral") == cle)
+            if inc:
+                lignes.append(f"{noms}\n" + t("dr_incitations", v, g=z.groupe, p=inc["prime_investissement_pct"],
+                                                 pl=nombre(inc["prime_plafond_mdt"], v), i=inc["infrastructure_pct"],
+                                                 ip=nombre(inc["infrastructure_plafond_mdt"], v),
+                                                 tx=regles.IS_APRES_EXONERATION_PCT, cn=inc["exoneration_cnss_ans"],
+                                                 **{"is": inc["exoneration_is_ans"]}))
+            else:
+                lignes.append(f"{noms}\n" + t("littoral_incitations", v))
+    else:
+        g1, g2 = regles.INCITATIONS_DR[1], regles.INCITATIONS_DR[2]
+        z2 = sorted((z for z in referentiel().zones.values() if z.groupe == 2 and z.lots_disponibles),
+                    key=lambda z: -len(z.lots_disponibles))[:6]
+        lignes.append(t("meilleures_incitations", v, p1=g1["prime_investissement_pct"], p2=g2["prime_investissement_pct"],
+                        i1=g1["infrastructure_pct"], i2=g2["infrastructure_pct"], is1=g1["exoneration_is_ans"],
+                        is2=g2["exoneration_is_ans"]) + "\n" + "\n".join(
+            f"- {_zone_tag(z)} ({_gouv(z, v)}) — {t('lots_dispo_n', v, n=len(z.lots_disponibles))} — {_prix(z, v)}" for z in z2))
+    lignes += _conseils_secteur(a, v)
+    fp = regles.FONDS_PROPRES
+    lignes.append(t("fonds_propres", v, min=fp["minimum_pct"], petit=fp["petit_projet_pct"], seuil=fp["seuil_petit_projet_mdt"]))
+    src = regles.SOURCES["tia_incitations"]
+    lignes.append(f"{t('source', v)} : {src[0]} — {src[1]} ; APII — décret n° 2024-182.")
+    if not zones:
+        lignes.append(t("question_lieu", v) + "\n" + _choix_gouvernorats(v))
+    return Reponse("\n\n".join(lignes), "connaissance", faits=faits)
+
+
+def _conseils_secteur(a: Analyse, v: str) -> list[str]:
+    out = []
+    if a.secteur in regles.SECTEURS_PRIORITAIRES:
+        out.append(t("secteur_prioritaire", v, libelle=regles.SECTEURS_PRIORITAIRES[a.secteur]))
+    if a.secteur in regles.EXCLUES_DR:
+        out.append(t("secteur_exclu_dr", v, libelle=regles.EXCLUES_DR[a.secteur]))
+    inv_mdt = a.budget_dt / 1e6 if a.budget_dt else None
+    sigle = regles.organisme_competent(a.secteur, inv_mdt)
+    nom, url = regles.ORGANISMES[sigle]
+    out.append(t("organisme", v, sigle=sigle, nom=nom, url=f" ({url})" if url else ""))
+    return out
+
+
+def _nom_concept(concept: str, v: str) -> str:
+    """Libellé d'un concept dans la langue du visiteur, lu dans l'ontologie (rdfs:label avec balise de langue)."""
+    from app.semantique.ontologie import TAG_VARIANTE
+    from app.semantique.raisonnement import labels
+    lab = labels(concept)
+    for tag in (TAG_VARIANTE.get(v, v), "ar" if v in ("tn", "dz", "ly") else "", "fr"):
+        if lab.get(tag):
+            return lab[tag][0]
+    return concept.split("/")[-1]
+
+
+def _pourquoi(a: Analyse, v: str, conseil) -> str | None:
+    """BF20 : la chaîne de raisonnement de l'ontologie, en clair."""
+    if not a.secteur or not conseil.organisme:
+        return None
+    parts = [t("pq_organisme", v, secteur=_nom_concept(a.secteur, v), org=conseil.organisme)]
+    if conseil.prioritaire:
+        parts.append(t("pq_prioritaire", v))
+    if conseil.exclu_dr:
+        parts.append(t("pq_exclu", v))
+    if conseil.commodites and not a.commodite:
+        parts.append(t("pq_commodite", v, commodite=t("c_" + conseil.commodites[0], v)))
+    return t("pourquoi", v, chaine=" ; ".join(parts))
+
+
+def qualification_projet(a: Analyse, v: str) -> Reponse:
+    lignes = [t("projet_intro", v)]
+    from app.semantique.raisonnement import conseil_secteur
+    conseil = conseil_secteur(a.secteur) if a.secteur else None
+    commodite = a.commodite or (conseil.commodites[0] if conseil and conseil.commodites else None)
+    if a.gouvernorats or a.zones or a.surface_m2 or commodite:
+        res, _ = outils.rechercher_lots(a.gouvernorats, a.zones, a.surface_m2, a.budget_dt, commodite, limite=4)
+        if res:
+            critere = ", ".join(x for x in (t("environ_m2", v, surface=nombre(a.surface_m2, v)) if a.surface_m2 else "",
+                                            _lieu_texte(a, v)) if x)
+            bloc = [t("lots_entete", v, critere=critere)]
+            for r in res:
+                km = r.zone.commodites.get(commodite, ("", None))[1] if commodite else None
+                extra = f" — {t('c_' + commodite, v)} {t('a_km', v, km=nombre(km, v))}" if km is not None else ""
+                bloc.append(f"- [[LOT:{r.lot.id}:Lot {r.lot.numero}]] — {nombre(r.lot.surface, v)} m² — "
+                            f"{_zone_tag(r.zone)} ({_gouv(r.zone, v)}) — {_prix(r.zone, v)}{extra}")
+            lignes.append("\n".join(bloc))
+            dr = []
+            for z in {r.zone.id: r.zone for r in res}.values():
+                inc = outils.incitations_zone(z)
+                if inc:
+                    dr.append(f"- {_zone_tag(z)} — {t('zone_dr', v, g=z.groupe)} : " + t(
+                        "prime_courte", v, p=inc["prime_investissement_pct"], pl=nombre(inc["prime_plafond_mdt"], v)))
+            if dr:
+                lignes.append("\n".join(dr))
+    lignes += _conseils_secteur(a, v)
+    pq = _pourquoi(a, v, conseil) if conseil else None
+    if pq:
+        lignes.append(pq)
+    sigle = regles.organisme_competent(a.secteur, a.budget_dt / 1e6 if a.budget_dt else None)
+    lignes.append(t("etapes_suivantes", v, org=sigle))
+    lignes.append(t("avertissement_prix", v))
+    if not (a.gouvernorats or a.zones):
+        lignes.append(t("question_lieu", v) + "\n" + _choix_gouvernorats(v))
+    elif not a.surface_m2:
+        lignes.append(t("question_surface", v) + "\n" + _choix_surfaces(v))
+    else:
+        lignes.append(t("proposer_pieces", v) + "\n" + _choix(t("choix_pieces", v), t("choix_avantages", v)))
+    return Reponse("\n\n".join(lignes), "lots")
+
+
+def _type_zone(a: Analyse) -> str | None:
+    if "developpement_regional" in a.themes:
+        return "dr"
+    zones = outils.zones_ciblees(a.gouvernorats, a.zones) if (a.gouvernorats or a.zones) else []
+    if not zones:
+        return None
+    types = {"dr" if z.dev_regional else "littoral" for z in zones}
+    return types.pop() if len(types) == 1 else None
+
+
+def _delais(type_zone: str | None, v: str) -> str:
+    d = regles.DELAIS
+    l = [t("delais_titre", v)]
+    if type_zone in (None, "dr"):
+        l.append("- " + t("delai_paiement_dr", v, mois=d["paiement_dr_mois"]))
+    if type_zone in (None, "littoral"):
+        l.append("- " + t("delai_paiement_littoral", v, jours=d["paiement_littoral_jours"]))
+    l.append("- " + t("delais_suite", v, cloture=d["cloture_mois"], construction=d["construction_mois"],
+                      production=d["production_ans"]))
+    return "\n".join(l)
+
+
+def procedure_acquisition(a: Analyse, v: str) -> Reponse:
+    type_zone = _type_zone(a)
+    themes = set(a.themes) or {"documents", "delais"}
+    choix_ids = []
+    if "documents" in themes:
+        choix_ids += [14] if type_zone == "dr" else [17] if type_zone == "littoral" else [14, 17]
+    if "conditions" in themes:
+        choix_ids += [13] if type_zone == "dr" else [15] if type_zone == "littoral" else [13, 15]
+    if "etapes" in themes:
+        choix_ids += [16]
+    blocs, faits = [], []
+    for cid in dict.fromkeys(choix_ids):
+        doc = outils.connaissance(cid)
+        if doc:
+            corps, src = _sans_source(doc.texte)
+            texte, _ = _officiel(corps, v)
+            blocs.append(f"{texte}\n({t('source', v)} : {src or doc.source})")
+            faits.append(corps)
+    if "delais" in themes or "etapes" in themes or not blocs:
+        blocs.append(_delais(type_zone, v))
+    blocs.append(t("fait_foi", v))
+    return Reponse("\n\n".join(blocs), "connaissance", faits=faits, ref=f"K{choix_ids[0]}" if choix_ids else None)
+
+
+def service_afi(a: Analyse, v: str, services: list[str] | None = None) -> Reponse:
+    services = [s for s in (services or a.services) if s != "acquisition"]
+    if "mainlevee" in services and "hypotheque" in services:  # « mortgage release » : la mainlevée, pas l'hypothèque
+        services.remove("hypotheque")
+    services = services[:2]
+    if not services:
+        return procedure_acquisition(a, v)
+    blocs, faits = [], []
+    for s in services:
+        info = regles.SERVICES[s]
+        entete = [f"**{nom_service(s, v)}**"]
+        if info["frais_dt"]:
+            entete.append(t("frais_par_copie" if s == "copie_conforme" else "frais", v, frais=info["frais_dt"]))
+        if s not in ("enchere",):
+            entete.append(t("depot", v))
+        corps_total = []
+        for cid in info["connaissances"]:
+            doc = outils.connaissance(cid)
+            if doc:
+                corps, src = _sans_source(doc.texte)
+                corps_total.append(corps)
+                faits.append(corps)
+        texte = "\n\n".join(_officiel(c, v)[0] for c in corps_total)  # fiche par fiche : chacune a sa traduction
+        src = regles.SOURCES["afi_services"]
+        blocs.append("\n".join(entete) + f"\n\n{t('texte_officiel', v)}\n{texte}\n\n{t('source', v)} : {src[0]} — {src[1]}")
+    premier = regles.SERVICES[services[0]]["connaissances"]
+    return Reponse("\n\n".join(blocs), "service", faits=faits,
+                   ref=f"K{premier[0]}" if isinstance(premier, list) and premier else None)
+
+
+def choix_service(a: Analyse, v: str) -> Reponse:
+    candidats = SERVICES_BANQUE if "Banque" in a.concepts else SERVICES_DOCUMENT
+    return Reponse(f"{t('choix_service_question', v)}\n" + _choix(*(nom_service(s, v) for s in candidats), t("autre_besoin", v)),
+                   "base")
+
+
+def reglementation(a: Analyse, v: str) -> Reponse:
+    requete = " ".join(EXPANSION_FR.get(f"Theme/{th}", "") for th in a.themes)
+    precis = " ".join(FORME_FR.get(normalise(a.concepts.get(f"Theme/{th}", "")), "") for th in a.themes).strip()
+    if precis:  # un terme précis (COS, hauteur…) prime sur le thème général : on le répète pour le pondérer
+        requete = f"{precis} {precis} {requete}"
+    if a.secteur:
+        requete += " " + EXPANSION_FR.get(a.secteur, "")
+    if a.lang == "fr":
+        requete += " " + a.texte
+    zones_c = a.zones or ([x.id for x in outils.zones_ciblees(a.gouvernorats, [])] if a.gouvernorats else [])
+    avec_cahier = [z for z in zones_c if z in zones_avec_cahier()]
+    blocs, faits, ref = [], [], None
+    if avec_cahier:
+        z = avec_cahier[0]
+        nom = referentiel().zones[z].nom if z in referentiel().zones else str(z)
+        blocs.append(t("reglementation_entete", v, zone=nom))
+        for _, doc in outils.articles_cahier(z, requete, k=2):
+            extrait = doc.texte[:900] + ("…" if len(doc.texte) > 900 else "")
+            texte, _ = _officiel(extrait, v)
+            blocs.append(f"{texte}\n({t('source', v)} : {doc.source})")
+            faits.append(extrait)
+            ref = ref or doc.id
+    else:
+        cid = 88 if "obligations" in a.themes else 90 if "reseaux" in a.themes else 89  # 89 : zoning, activités interdites
+        doc = outils.connaissance(cid)
+        corps, src = _sans_source(doc.texte)
+        texte, _ = _officiel(corps, v)
+        blocs += [t("reglementation_generale", v), f"{texte}\n({t('source', v)} : {src})"]
+        faits.append(corps)
+        ref = f"K{cid}"
+        if not zones_c:
+            blocs.append(t("choisir_zone_cahier", v))
+    blocs.append(t("fait_foi", v))
+    return Reponse("\n\n".join(blocs), "connaissance", faits=faits, ref=ref)
+
+
+def connaissance(a: Analyse, v: str) -> Reponse:
+    # « Banque » ne s'étend vers l'hypothèque que pour une demande de document (traitée par choix_service).
+    requete = " ".join(EXPANSION_FR[c] for c in a.concepts if c in EXPANSION_FR and c != "Banque")
+    if a.lang == "fr" or (a.script == "latin" and a.lang == "en" and not requete):
+        requete = (requete + " " + a.texte).strip()
+    # Par le sens (BF17) : la question brute dans sa langue ; pour l'arabizi, que le modèle lit mal, les concepts.
+    question_sens = requete if (a.script == "arabizi" and requete) else a.texte
+    trouve = (outils.chercher_connaissance(requete) if requete else None) or \
+        outils.chercher_par_le_sens(question_sens, "connaissances")
+    if trouve:
+        corps, src = _sans_source(trouve[1].texte)
+        texte, _ = _officiel(corps, v)
+        return Reponse(f"{texte}\n\n({t('source', v)} : {src or trouve[1].source})", "connaissance", faits=[corps],
+                       ref=trouve[1].id)
+    trouve = (outils.chercher_source(requete) if requete else None) or \
+        outils.chercher_par_le_sens(question_sens, "sources")
+    if trouve:
+        doc = trouve[1]
+        extrait = doc.texte[:1200] + ("…" if len(doc.texte) > 1200 else "")
+        texte, _ = _officiel(extrait, v)
+        return Reponse(f"{texte}\n\n({t('source', v)} : {doc.source} — {doc.url})", "source", faits=[extrait],
+                       ref=doc.id)
+    return Reponse("", "secours")  # le pipeline rédige le message de secours (BF6)
+
+
+def hors_perimetre(a: Analyse, v: str) -> Reponse:
+    """Aucun mot du métier. Si ce n'est pas un sujet manifestement étranger (météo, sport…), on cherche quand même
+    dans les fiches et les sources (seuils de couverture) ; sinon le pipeline répond « pas conçue pour ça » + contact."""
+    if "HorsSujet" not in a.concepts:
+        rep = connaissance(a, v)  # fiches validées puis sources configurées, avec leurs seuils de couverture
+        if rep.source != "secours":
+            a.intention = "connaissance"
+            return rep
+    return Reponse("", "secours")
+
+
+HANDLERS = {
+    "confidentialite": confidentialite, "salutation": salutation, "merci": merci, "contact": contact, "service_afi": service_afi,
+    "choix_service": choix_service, "incitations": incitations, "reglementation": reglementation,
+    "recherche_proximite": recherche_proximite, "recherche_terrain": recherche_terrain, "comparaison": comparaison,
+    "qualification_projet": qualification_projet, "procedure_acquisition": procedure_acquisition,
+    "fiche_zone": fiche_zone, "connaissance": connaissance, "hors_perimetre": hors_perimetre,
+}
+
+
+# ---------------------------------------------------------------------------- réponses aux boutons [[CHOIX:…]]
+def _index_choix() -> dict[str, tuple[str, dict]]:
+    idx: dict[str, tuple[str, dict]] = {}
+    for cle, action in (("choix_pieces", ("procedure_acquisition", {"themes": ["documents", "delais"]})),
+                        ("choix_avantages", ("incitations", {})),
+                        ("autre_besoin", ("contact", {})),
+                        ("peu_importe", ("peu_importe", {}))):
+        for txt in M[cle].values():
+            idx[normalise(txt)] = action
+    for s, noms in SERVICES_NOMS.items():
+        for txt in noms.values():
+            idx[normalise(txt)] = ("service_afi", {"services": [s]})
+    return idx
+
+
+_CHOIX = _index_choix()
+
+
+def action_choix(texte: str) -> tuple[str, dict] | None:
+    return _CHOIX.get(normalise(texte))

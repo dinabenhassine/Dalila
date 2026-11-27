@@ -1,0 +1,19 @@
+# MariaDB 10.11 (même version que le serveur de l'AFI), chargée depuis le dump afi.sql.
+# Usage : AFI_SQL_DUMP=/chemin/vers/afi.sql docker compose up -d
+# puis DATABASE_URL=mysql+pymysql://dalila:dalila@localhost:3306/afi?charset=utf8mb4
+services:
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: afi
+      MARIADB_USER: dalila
+      MARIADB_PASSWORD: dalila
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ${AFI_SQL_DUMP:?Indiquer le chemin du dump dans AFI_SQL_DUMP}:/docker-entrypoint-initdb.d/afi.sql:ro
+      - mariadb_data:/var/lib/mysql
+
+volumes:
+  mariadb_data:

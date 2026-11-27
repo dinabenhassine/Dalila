@@ -1,0 +1,31 @@
+# Jeu de test vocal (BF7, BNF3). Ajouter ici les enregistrements de l'équipe et du jury :
+# un fichier audio (WAV, WebM, MP3…), la langue de l'interface, la transcription de référence, et ce que
+# l'agent doit en tirer (zone attendue ou intention).
+# Les deux premiers fichiers sont des voix de synthèse Windows (fr-FR) : ils vérifient la chaîne, pas la qualité
+# de reconnaissance du tunisien, qui se mesure sur de vrais locuteurs.
+enregistrements:
+  - fichier: fr_terrain_sfax.wav
+    lang: fr
+    reference: "je cherche un terrain industriel de 3000 mètres carrés à Sfax"
+    attendu: {intention: recherche_terrain, zones_possibles: [931005, 931006, 931009, 931011]}
+    origine: synthèse vocale Windows (Hortense)
+  - fichier: fr_situation_fonciere.wav
+    lang: fr
+    reference: "combien coûte une attestation de situation foncière"
+    attendu: {intention: service_afi, chiffres: ["50"]}
+    origine: synthèse vocale Windows (Hortense)
+  - fichier: fr_terrain_sfax_faible.webm
+    lang: fr
+    reference: "je cherche un terrain industriel de 3000 mètres carrés à Sfax"
+    attendu: {intention: recherche_terrain, zones_possibles: [931005, 931006, 931009, 931011]}
+    origine: même phrase, WebM/Opus comme le navigateur, volume abaissé de 38 dB (micro très faible)
+  - fichier: en_plot_port.wav
+    lang: en
+    reference: "I am looking for an industrial plot of 5000 square meters near a port"
+    attendu: {intention: recherche_terrain}
+    origine: synthèse vocale Windows (Zira)
+  - fichier: en_incentives.wav
+    lang: en
+    reference: "which region gives me the best incentives"
+    attendu: {intention: incitations, chiffres: ["30"]}
+    origine: synthèse vocale Windows (Zira)

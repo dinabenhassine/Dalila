@@ -1,0 +1,21 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.4
+pydantic-settings==2.7.0
+sqlalchemy==2.0.36
+pymysql==1.1.1
+httpx==0.28.1
+pyyaml==6.0.2
+pytest==8.3.4
+# Phase 2 : ontologie OWL/RDF + SPARQL, raisonneur OWL RL, recherche par le sens (ONNX, sans PyTorch), PDF
+rdflib==7.6.0
+owlrl==7.6.2
+fastembed==0.9.1
+pymupdf==1.25.1
+# Phase 3 : reconnaissance vocale locale (Whisper tunisien + Whisper-small multilingue, CTranslate2).
+# Décodage audio par ffmpeg (outil système), pas par PyAV.
+faster-whisper==1.2.1
+# Synthèse vocale locale, toutes langues (moteur GPL-3.0, voix rhasspy/piper-voices MIT)
+piper-tts==1.8.0
+# Tests de bout en bout dans un vrai navigateur (micro simulé) : scripts/tester_micro_navigateur.py
+playwright
