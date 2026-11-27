@@ -13,7 +13,7 @@ import time
 from app import agent, journal
 from app.config import get_settings
 from app.nlp.comprehension import analyser
-from app.nlp.langue import detecter
+from app.nlp.langue import Detection, detecter
 from app.redaction.textes import variante
 from app.schemas import ChatRequest, ChatResponse
 
@@ -84,14 +84,28 @@ def traiter(req: ChatRequest) -> ChatResponse:
     historique = [h.model_dump() for h in req.history]
     try:
         a = analyser(req.message, historique, req.lang)
+        # Contexte de la conversation pour les outils qui en ont besoin (lot choisi sur la carte, brouillon de demande).
+        a.session_id, a.contexte, a.historique = req.session_id, req.contexte, historique
         v = variante(a.lang, a.script)
         kwargs = {}
         choix = agent.action_choix(req.message)
+        if req.session_id and (not choix or choix[0] == "peu_importe"):
+            from app import etude
+            en_cours = etude.en_cours(req.session_id)
+            if en_cours and (choix or agent.dans_etude(a)):
+                # Réponse à la question de l'étude guidée : réponse courte ou bouton → langue de l'étude.
+                a.intention = "etude_projet"
+                if len(req.message.split()) <= 3 and en_cours.get("lang"):
+                    v = en_cours["lang"]
+                    lang = v.removesuffix("_az")
+                    a.detection = Detection(lang, "arabizi" if v.endswith("_az") else
+                                            ("arabe" if lang in ("ar", "tn", "dz", "ly") else "latin"), 1.0)
+                choix = ("etude_projet", {})
         if choix:
             # Bouton [[CHOIX:…]] cliqué : on répond dans la langue de la conversation, pas celle du libellé.
             intention, params = choix
             prec = next((m["content"] for m in reversed(historique) if m["role"] == "user"), None)
-            if prec:
+            if prec and not (intention == "etude_projet" and a.intention == "etude_projet"):
                 a.detection = detecter(prec, req.lang)
                 v = variante(a.lang, a.script)
             if intention == "peu_importe":  # « peu importe » : on cherche sans la contrainte demandée

@@ -3,6 +3,7 @@
 Chaque réponse suit la règle de la présentation Dalila : des lots réels, le prix et la disponibilité issus des
 données, les avantages applicables, la prochaine étape proposée, et la source de l'information.
 """
+import re
 from dataclasses import dataclass, field
 
 from app import llm
@@ -13,7 +14,7 @@ from app.metier import outils, regles
 from app.nlp.comprehension import SERVICES_BANQUE, SERVICES_DOCUMENT, Analyse
 from app.nlp.lexique import EXPANSION_FR, FORME_FR
 from app.nlp.normalise import normalise
-from app.redaction.textes import M, SERVICES_NOMS, nom_service, nombre, t
+from app.redaction.textes import M, SECTEURS_NOMS, SERVICES_NOMS, nom_secteur, nom_service, nombre, t
 from app.referentiel import GOUVERNORATS
 
 
@@ -168,7 +169,7 @@ def _fin_recherche(lignes: list[str], res: list, a: Analyse, v: str) -> Reponse:
             f"{z.nom} — {t('zone_dr', v, g=z.groupe)}" if z.groupe else z.nom for z in dr)))
     lignes.append("\n" + t("avertissement_prix", v))
     lignes.append("\n" + t("proposer_pieces", v))
-    lignes.append(_choix(t("choix_pieces", v), t("choix_avantages", v)))
+    lignes.append(_choix(t("choix_demande", v), t("choix_pieces", v), t("choix_avantages", v)))
     if not a.surface_m2:
         lignes.append("\n" + t("question_surface", v) + "\n" + _choix_surfaces(v))
     return Reponse("\n".join(lignes), "lots", action=f"ouvrir_zone:{zones[0]}" if len(zones) == 1 else None)
@@ -336,12 +337,14 @@ def qualification_projet(a: Analyse, v: str) -> Reponse:
     sigle = regles.organisme_competent(a.secteur, a.budget_dt / 1e6 if a.budget_dt else None)
     lignes.append(t("etapes_suivantes", v, org=sigle))
     lignes.append(t("avertissement_prix", v))
+    lignes.append(_choix(t("choix_etude", v)))
     if not (a.gouvernorats or a.zones):
         lignes.append(t("question_lieu", v) + "\n" + _choix_gouvernorats(v))
     elif not a.surface_m2:
         lignes.append(t("question_surface", v) + "\n" + _choix_surfaces(v))
     else:
-        lignes.append(t("proposer_pieces", v) + "\n" + _choix(t("choix_pieces", v), t("choix_avantages", v)))
+        lignes.append(t("proposer_pieces", v) + "\n" + _choix(t("choix_demande", v), t("choix_pieces", v),
+                                                             t("choix_avantages", v)))
     return Reponse("\n\n".join(lignes), "lots")
 
 
@@ -488,6 +491,274 @@ def connaissance(a: Analyse, v: str) -> Reponse:
     return Reponse("", "secours")  # le pipeline rédige le message de secours (BF6)
 
 
+# ---------------------------------------------------------------------------- phase 5 : voisinage, demande (BF11)
+_LOT_NUM = re.compile(r"(?:\blot|\bplot|\bparcelle|\bgrundst\w*|\barsa\w*|مقسم|المقسم|ma9sem)\s*"
+                      r"(?:n°|no\.?|num(?:[ée]ro)?|nummer|numara|عدد|رقم)?\s*([0-9]+(?::[0-9]+)?)", re.I)
+
+
+def _dernier_message_dalila(a: Analyse) -> str:
+    return next((m["content"] for m in reversed(getattr(a, "historique", None) or []) if m.get("role") == "assistant"), "")
+
+
+def _lot_cible(a: Analyse):
+    """Lot dont parle le visiteur : choisi sur la carte, « lot 15 » + zone, ou premier lot de la dernière réponse."""
+    from app.metier import voisinage
+    ctx = getattr(a, "contexte", None)
+    m = _LOT_NUM.search(a.texte)
+    if m:
+        dernier = _dernier_message_dalila(a)
+        zones = list(a.zones) or [z.id for g in a.gouvernorats for z in referentiel().zones_du_gouvernorat(g)] or \
+            ([ctx.zone_id] if ctx and ctx.zone_id else []) or [int(z) for z in re.findall(r"\[\[ZONE:(\d+):", dernier)]
+        for z in dict.fromkeys(zones):
+            lc = voisinage.lot_par_numero(z, m.group(1))
+            if lc:
+                return lc
+        # numéro cité dans la dernière réponse (« Lot 15 » d'une liste de lots)
+        for lid, num in re.findall(r"\[\[LOT:(\d+):[^\]]*?(\d+(?::\d+)?)\]\]", dernier):
+            if num == m.group(1):
+                return voisinage.lot(int(lid))
+    if ctx and ctx.lot_id:
+        return voisinage.lot(ctx.lot_id)
+    ids = re.findall(r"\[\[LOT:(\d+):", _dernier_message_dalila(a))
+    return voisinage.lot(int(ids[0])) if ids else None
+
+
+def _texte_voisinage(a: Analyse, v: str, lc) -> list[str]:
+    from app.metier import voisinage
+    zone = referentiel().zones.get(lc.zone_id)
+    nom_zone = zone.nom if zone else str(lc.zone_id)
+    lignes = [t("vois_entete", v, lot=f"[[LOT:{lc.lot_id}:Lot {lc.numero}]]", zone=nom_zone)]
+    if not lc.points:
+        return lignes + [t("vois_sans_contour", v)]
+    dispo = {l.id for zz in referentiel().zones.values() for l in zz.lots_disponibles}
+    secteur = (a.secteur or "").split("/")[-1] or None
+    avis = voisinage.evaluer(lc, secteur, dispo)
+    if avis.secteurs_voisins:
+        liste = ", ".join(f"{nom_secteur(s, v)} ({n})" for s, n in sorted(avis.secteurs_voisins.items(), key=lambda x: -x[1]))
+        lignes.append(t("vois_secteurs", v, liste=liste))
+    if avis.inconnus:
+        lignes.append(t("vois_inconnus", v, n=avis.inconnus))
+    if not secteur:
+        lignes.append(t("vois_sans_projet", v))
+    elif avis.verdict == "deconseille":
+        lignes.append(t("vois_deconseille", v, secteur=nom_secteur(secteur, v),
+                        conflits=", ".join(nom_secteur(c, v) for c in avis.conflits)))
+        if avis.alternative:
+            lignes.append(t("vois_alternative", v, lot=f"[[LOT:{avis.alternative.lot_id}:Lot {avis.alternative.numero}]]",
+                            surface=nombre(avis.alternative.surface, v)))
+    elif avis.verdict == "compatible":
+        lignes.append(t("vois_compatible", v, secteur=nom_secteur(secteur, v)))
+    else:
+        lignes.append(t("vois_insuffisant", v))
+    lignes.append(t("vois_confidentialite", v))
+    return lignes
+
+
+def voisinage(a: Analyse, v: str) -> Reponse:
+    """Activité des lots voisins et compatibilité avec le projet (diapositive 8) — jamais de nom d'entreprise."""
+    lc = _lot_cible(a)
+    if not lc:
+        return Reponse(t("vois_quel_lot", v), "base")
+    lignes = _texte_voisinage(a, v, lc)
+    lignes.append(_choix(t("choix_demande", v)))
+    return Reponse("\n".join(lignes), "lots", action=f"ouvrir_lot:{lc.lot_id}")
+
+
+def demande_acquisition(a: Analyse, v: str) -> Reponse:
+    """BF11 : récapitulatif prérempli à partir de la conversation ; confirmation explicite du visiteur."""
+    from app import demandes
+    lc = _lot_cible(a)
+    zone_id = lc.zone_id if lc else (a.zones[0] if a.zones else None)
+    zone = referentiel().zones.get(zone_id) if zone_id else None
+    d = demandes.enregistrer_brouillon(getattr(a, "session_id", None), a.lang, {
+        "lot_id": lc.lot_id if lc else None, "zone_id": zone_id,
+        "superficie": (lc.surface if lc and lc.surface else None) or (int(a.surface_m2) if a.surface_m2 else None),
+        "secteur": (a.secteur or "").split("/")[-1] or None,
+        "emplois": int(a.emplois) if a.emplois else None, "investissement": a.budget_dt})
+    if d.get("lot_id") and not lc:
+        from app.metier import voisinage as vz
+        lc = vz.lot(d["lot_id"])
+        zone = referentiel().zones.get(d["zone_id"]) if d.get("zone_id") else zone
+    noms = t("dem_champs", v).split("|")
+    manque = noms[6]
+    valeurs = [
+        f"[[LOT:{lc.lot_id}:Lot {lc.numero}]]" if lc else None,
+        (_zone_tag(zone) + f" ({_gouv(zone, v)})") if zone else None,
+        f"{nombre(d['superficie'], v)} m²" if d.get("superficie") else None,
+        nom_secteur(d["secteur"], v) if d.get("secteur") else None,
+        nombre(d["emplois"], v) if d.get("emplois") else None,
+        f"{nombre(d['investissement'], v)} DT" if d.get("investissement") else None,
+    ]
+    lignes = [t("dem_entete", v)] + [f"- {n} : {val or '— ' + manque}" for n, val in zip(noms[:6], valeurs)]
+    if lc and d.get("secteur"):
+        lignes += [""] + _texte_voisinage(a, v, lc)[1:]
+    lignes += ["", t("dem_modifier", v), t("dem_pieces", v),
+               _choix(t("choix_confirmer_demande", v), t("choix_pieces", v))]
+    return Reponse("\n".join(lignes), "base", action=f"demande_brouillon:{d['ref']}")
+
+
+def demande_confirmer(a: Analyse, v: str) -> Reponse:
+    from app import demandes
+    d = demandes.confirmer(getattr(a, "session_id", None))
+    if not d:
+        return Reponse(t("dem_aucune", v) + "\n" + _choix(t("choix_demande", v)), "base")
+    return Reponse(t("dem_confirmee", v, ref=d["ref"]) + "\n" + _choix(t("choix_pieces", v)), "base",
+                   action=f"ouvrir_demande:{d['ref']}")
+
+
+# ---------------------------------------------------------------------------- phase 5 : étude de projet guidée
+def _boutons_etude(v: str) -> dict[str, str]:
+    from app import etude
+    cles = [k for q in etude.QUESTIONS for k in q.get("choix", [])] + ["choix_passer", "choix_arreter_etude"]
+    return {normalise(t(k, v)): k for k in cles} | {normalise(txt): k for k in cles for txt in M[k].values()}
+
+
+def dans_etude(a: Analyse) -> bool:
+    """Le message répond-il à la question de l'étude en cours ? (sinon : question normale, l'étude reste en pause)"""
+    if a.intention == "confidentialite":
+        return False
+    if normalise(a.texte) in _boutons_etude("fr"):
+        return True
+    return a.intention in ("secours", "hors_perimetre", "qualification_projet", "recherche_terrain", "peu_importe",
+                           "merci", "salutation", "etude_projet") or len(a.texte.split()) <= 6
+
+
+def _valeur_etude(cle: str, val, v: str) -> str | None:
+    from app import etude
+    if val in (None, ""):
+        return None
+    if cle == "secteur":
+        return nom_secteur(val, v)
+    if cle == "surface_m2":
+        return f"{nombre(val, v)} m²"
+    if cle == "gouvernorats":
+        if val == "egal":
+            return t("et_a_egal", v)
+        return ", ".join(GOUVERNORATS.get(g, ("?", "?"))[1 if v in ("ar", "tn", "dz", "ly") else 0] for g in val)
+    if cle == "emplois":
+        return nombre(val, v)
+    if cle == "budget_dt":
+        return f"{nombre(val, v)} DT"
+    if cle == "commodite":
+        inv = {c: k for k, c in etude.COMMODITES.items() if c}
+        return t(inv.get(val, "et_a_egal"), v) if val in inv or val == "egal" else str(val)
+    return t(val, v) if val in M else str(val)
+
+
+def lignes_etude(e: dict, v: str) -> list[tuple[str, str]]:
+    from app import etude
+    noms = t("et_champs", v).split("|")
+    return [(noms[i], _valeur_etude(q["champ"], e["reponses"].get(q["champ"]), v) or noms[10])
+            for i, q in enumerate(etude.QUESTIONS)]
+
+
+def _question_etude(i: int, v: str) -> str:
+    from app import etude
+    q = etude.QUESTIONS[i]
+    boutons = [t(k, v) for k in q.get("choix", [])]
+    if q["cle"] == "lieu":
+        ref = referentiel()
+        top = sorted(GOUVERNORATS, key=lambda g: -sum(len(z.lots_disponibles) for z in ref.zones_du_gouvernorat(g)))[:5]
+        boutons = [GOUVERNORATS[g][1 if v in ("ar", "tn", "dz", "ly") else 0] for g in top] + [t("et_a_egal", v)]
+    return "\n".join([t("et_num", v, n=i + 1) + " " + t("et_q_" + q["cle"], v),
+                      _choix(*boutons, t("choix_passer", v), t("choix_arreter_etude", v))])
+
+
+def _completer_etude(e: dict, a: Analyse) -> None:
+    """Toute information reconnue dans le message (et pas reprise de l'historique) remplit les questions concernées."""
+    for champ in ("secteur", "surface_m2", "gouvernorats", "emplois", "budget_dt", "commodite"):
+        val = getattr(a, champ)
+        if val and champ not in a.depuis_contexte and champ not in e["reponses"]:
+            e["reponses"][champ] = val.split("/")[-1] if champ == "secteur" else val
+
+
+def _synthese_etude(e: dict, a: Analyse, v: str) -> str:
+    from dataclasses import replace
+    r = e["reponses"]
+    secteur = r.get("secteur")
+    connu = secteur in SECTEURS_NOMS
+    a2 = replace(a, secteur=f"Secteur/{secteur}" if connu else None, surface_m2=r.get("surface_m2"),
+                 gouvernorats=r["gouvernorats"] if isinstance(r.get("gouvernorats"), list) else [], zones=[],
+                 budget_dt=r.get("budget_dt"), emplois=r.get("emplois"),
+                 commodite=r.get("commodite") if r.get("commodite") not in (None, "egal") else None, depuis_contexte=[])
+    corps = qualification_projet(a2, v).message
+    corps = "\n".join(l for l in corps.split("\n") if not l.startswith("[[CHOIX:"))
+    # retirer la relance finale de qualification_projet (question de lieu / superficie / pièces)
+    for cle in ("question_lieu", "question_surface", "proposer_pieces"):
+        corps = corps.replace(t(cle, v), "").rstrip()
+    blocs = [corps]
+    if r.get("marche") == "et_m_export":
+        blocs.append(t("et_export", v))
+    lot = re.search(r"\[\[LOT:(\d+):", corps)
+    if lot and connu:
+        from app.metier import voisinage as vz
+        lc = vz.lot(int(lot.group(1)))
+        if lc:
+            blocs.append("\n".join(_texte_voisinage(a2, v, lc)))
+    return "\n\n".join(b for b in blocs if b.strip())
+
+
+def etude_projet(a: Analyse, v: str) -> Reponse:
+    """Étude guidée : 10 questions une à une, puis synthèse (lots, primes, organisme, voisinage) et PDF."""
+    from app import etude
+    sid = getattr(a, "session_id", None)
+    e = etude.en_cours(sid)
+    btn = _boutons_etude(v)
+    cle_btn = btn.get(normalise(a.texte))
+    if e is None:
+        e = etude.commencer(sid, v)
+        _completer_etude(e, a)
+        entete = [t("et_intro", v)]
+    else:
+        e["lang"] = v
+        if cle_btn == "choix_arreter_etude":
+            etude.enregistrer(e, "abandonnee")
+            return Reponse(t("et_arretee", v) + "\n" + _choix(t("choix_etude", v)), "base")
+        entete = []
+        i = etude.prochaine(e)
+        if i is not None:
+            champ = etude.QUESTIONS[i]["champ"]
+            if cle_btn == "choix_passer":
+                e["reponses"][champ] = None
+            else:
+                if champ == "gouvernorats" and (cle_btn == "et_a_egal" or a.intention == "peu_importe"):
+                    val = "egal"
+                else:
+                    val = etude.lire_reponse(i, a, btn)
+                if val in (None, "", []):
+                    etude.enregistrer(e)
+                    return Reponse(t("et_pas_compris", v) + "\n\n" + _question_etude(i, v), "base")
+                e["reponses"][champ] = val.split("/")[-1] if champ == "secteur" and isinstance(val, str) else val
+                if not cle_btn:
+                    _completer_etude(e, a)
+            e["etape"] = i + 1
+    j = etude.prochaine(e)
+    if j is not None:
+        e["etape"] = j
+        etude.enregistrer(e)
+        return Reponse("\n\n".join(entete + [_question_etude(j, v)]), "base", action=f"etude:{e['ref']}")
+    synthese = _synthese_etude(e, a, v)
+    etude.enregistrer(e, "terminee", synthese)
+    recap = "\n".join(f"- {k} : {val}" for k, val in lignes_etude(e, v))
+    msg = "\n\n".join([t("et_fin", v), recap, synthese, f"[[PDF:/etude/{e['ref']}.pdf:{t('et_pdf', v)}]]",
+                        _choix(t("choix_demande", v), t("choix_pieces", v), t("choix_avantages", v))])
+    return Reponse(msg, "lots", action=f"etude_terminee:{e['ref']}")
+
+
+def suivi_dossier(a: Analyse, v: str) -> Reponse:
+    """Promoteur qui demande où en est son dossier : Dalila n'a pas accès aux dossiers de l'AFI (données personnelles).
+    Connecté (contexte.promoteur_id envoyé par Laravel) : on renvoie vers « Mes dossiers » ; sinon vers l'espace promoteur.
+    Seules les demandes préparées dans cette conversation sont rappelées."""
+    from app import demandes
+    ctx = getattr(a, "contexte", None)
+    lignes = [t("suivi_connecte" if ctx and ctx.promoteur_id else "suivi_anonyme", v)]
+    sid = getattr(a, "session_id", None)
+    if sid:
+        for d in [d for d in demandes.lister() if d["session_id"] == sid][:3]:
+            lignes.append(t("suivi_demande_ici", v, ref=d["ref"], statut=t("statut_" + d["statut"], v)))
+    return Reponse("\n".join(lignes), "base")
+
+
 def hors_perimetre(a: Analyse, v: str) -> Reponse:
     """Aucun mot du métier. Si ce n'est pas un sujet manifestement étranger (météo, sport…), on cherche quand même
     dans les fiches et les sources (seuils de couverture) ; sinon le pipeline répond « pas conçue pour ça » + contact."""
@@ -505,6 +776,8 @@ HANDLERS = {
     "recherche_proximite": recherche_proximite, "recherche_terrain": recherche_terrain, "comparaison": comparaison,
     "qualification_projet": qualification_projet, "procedure_acquisition": procedure_acquisition,
     "fiche_zone": fiche_zone, "connaissance": connaissance, "hors_perimetre": hors_perimetre,
+    "voisinage": voisinage, "demande_acquisition": demande_acquisition, "demande_confirmer": demande_confirmer,
+    "etude_projet": etude_projet, "suivi_dossier": suivi_dossier,
 }
 
 
@@ -514,7 +787,11 @@ def _index_choix() -> dict[str, tuple[str, dict]]:
     for cle, action in (("choix_pieces", ("procedure_acquisition", {"themes": ["documents", "delais"]})),
                         ("choix_avantages", ("incitations", {})),
                         ("autre_besoin", ("contact", {})),
-                        ("peu_importe", ("peu_importe", {}))):
+                        ("peu_importe", ("peu_importe", {})),
+                        ("choix_demande", ("demande_acquisition", {})),
+                        ("choix_confirmer_demande", ("demande_confirmer", {})),
+                        ("choix_voisinage", ("voisinage", {})),
+                        ("choix_etude", ("etude_projet", {}))):
         for txt in M[cle].values():
             idx[normalise(txt)] = action
     for s, noms in SERVICES_NOMS.items():

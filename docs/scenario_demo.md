@@ -59,6 +59,18 @@ des données de l'AFI). Page : `http://127.0.0.1:8001` (ou l'adresse HTTPS du se
 | algérien (arabizi) | « wach hiya la zone li 9riba lel port? » |
 | libyen (arabizi) | « nebi ard 9rib el matar » |
 
+## 4 bis. Services de la phase 5 (≈ 4 min)
+
+| Question / geste | Ce qu'on montre |
+|---|---|
+| « j'ai une usine de jus de fruits, je cherche un terrain à Gabès de 2000 m2 avec 25 emplois » | lots + bouton « Préparer ma demande d'acquisition » |
+| « le lot 32:2 convient ? qui sont ses voisins » | voisins de **chimie** → lot déconseillé pour l'agroalimentaire, autre lot proposé ; aucune entreprise nommée |
+| « Préparer ma demande d'acquisition » puis « 30 emplois » puis « Confirmer ma demande » | récapitulatif prérempli, correction, confirmation ; référence D…; visible dans `GET /admin/demandes` |
+| « komşuları kim, lot 32:2 Gabes » / « n7eb n7jez lot 10:18 fi gabes » | mêmes services en turc et en derja |
+| « je veux faire l'étude de mon projet » → 10 réponses (boutons) | synthèse (lots, primes, organisme, export, voisinage) + **PDF** |
+| bouton 🗣 « Conversation vocale » | parler, Dalila répond à voix haute puis réécoute seule ; Échap pour arrêter |
+| « où en est mon dossier ? » | réponse honnête : pas d'accès aux dossiers, renvoi vers l'espace promoteur |
+
 ## 5. Limites assumées (≈ 1 min)
 
 | Question | Ce qu'on montre |

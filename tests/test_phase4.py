@@ -69,7 +69,7 @@ def test_gemini_seulement_quand_les_regles_ne_savent_pas(gemini_simule):
 
 
 def test_gemini_comprend_une_question_imprevue(gemini_simule):
-    question = "on veut presser des oranges pour en faire du jus à Sfax, vous proposez quoi"
+    question = "on veut presser des oranges pour en faire du nectar à Sfax, vous proposez quoi"  # « jus » est désormais connu des règles
     sans = traiter(ChatRequest(message=question.replace(" à Sfax", "")))  # règles seules : hors périmètre
     r = traiter(ChatRequest(message=question))
     assert r.intention == "qualification_projet" and r.source == "lots" and len(gemini_simule) == 2

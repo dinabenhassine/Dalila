@@ -87,6 +87,11 @@ apprentissage contrôlé et annulable ; réponse de secours en cas de panne.
 - **Cahiers des charges** : 23 sur 63 disponibles ; 4 mal découpés en articles (OCR).
 - **Réclamations** : enregistrées et visibles dans le back-office, mais **pas encore transmises** automatiquement
   (e-mail ou back-office Laravel à brancher).
+- **Voisinage** : seuls 379 lots sur 4 218 ont une activité reconnaissable dans les données (intitulé du projet) ; quand
+  les voisins ne sont pas renseignés, Dalila le dit et renvoie vers l'AFI. Les règles d'incompatibilité (agroalimentaire
+  et pharmaceutique contre chimie, recyclage, matériaux) sont à valider par l'AFI.
+- **Demande d'acquisition** : préparée et confirmée dans Dalila, mais le dépôt réel passe par le formulaire officiel de
+  Laravel (identité, pièces) — à brancher sur l'action `ouvrir_demande`.
 - **Licences** : PyMuPDF (AGPL) et piper-tts (GPL) à valider par l'AFI ; attribution CC-BY des données LinTO.
 
 **Travail restant**

@@ -225,6 +225,41 @@ def admin_apprentissage_retour(version: int, x_admin_token: str | None = Header(
     return {"annules": registre.retour_version(version)}
 
 
+@app.get("/etude/{ref}.pdf", include_in_schema=False)
+def etude_pdf(ref: str) -> Response:
+    """PDF de l'étude de projet guidée (référence aléatoire non devinable ; aucune donnée personnelle dedans)."""
+    from app import agent, etude
+    from app.redaction.textes import t
+    e = etude.lire(ref)
+    if not e or e["statut"] != "terminee":
+        raise HTTPException(404, "Étude introuvable")
+    v = e.get("lang") or "fr"
+    contenu = etude.pdf(e, t("et_titre", v), agent.lignes_etude(e, v), e.get("synthese") or "", t("et_mention", v))
+    return Response(contenu, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="etude-{ref}.pdf"'})
+
+
+@app.get("/admin/demandes")
+def admin_demandes(x_admin_token: str | None = Header(default=None), statut: str | None = None) -> list[dict]:
+    """Demandes d'acquisition préremplies (BF11) pour l'application Laravel : elle ouvre le formulaire officiel."""
+    _admin(x_admin_token)
+    from app import demandes
+    return demandes.lister(statut)
+
+
+@app.post("/admin/demandes/{ref}")
+def admin_demande_statut(ref: str, corps: dict, x_admin_token: str | None = Header(default=None)) -> dict:
+    _admin(x_admin_token)
+    from app import demandes
+    try:
+        ok = demandes.changer_statut(ref, str(corps.get("statut", "")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not ok:
+        raise HTTPException(404, "Demande introuvable")
+    return {"ref": ref, "statut": corps["statut"]}
+
+
 @app.get("/admin/reclamations")
 def admin_reclamations(x_admin_token: str | None = Header(default=None), statut: str | None = None,
                        type: str | None = None) -> list[dict]:

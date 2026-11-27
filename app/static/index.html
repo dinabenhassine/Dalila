@@ -65,6 +65,7 @@
 <header>
   <h1>Dalila — assistante de l'AFI (démo)</h1>
   <button type="button" id="nouvelle" class="bascule" title="Effacer la conversation et recommencer">🗑 Nouvelle conversation</button>
+  <button type="button" id="conversation" class="bascule" aria-pressed="false" title="Conversation vocale continue : Dalila répond à voix haute puis réécoute automatiquement (Échap pour arrêter)">🗣 Conversation vocale : non</button>
   <button type="button" id="lecture" class="bascule" aria-pressed="false" title="Lire les réponses à voix haute">🔈 Lecture vocale : non</button>
   <label for="lang" title="À l'écrit, la langue est toujours détectée automatiquement. Ce menu ne sert qu'à forcer la langue écoutée par le micro.">Langue du micro
     <select id="lang">
@@ -134,6 +135,7 @@ function rendre(texte) {
     .replace(/\[\[ZONE:(\d+):([^\]]+)\]\]/g, '<span class="tag" title="zone $1">📍 $2</span>')
     .replace(/\[\[LOT:(\d+):([^\]]+)\]\]/g, '<span class="tag" title="lot $1">▦ $2</span>')
     .replace(/\[\[PDF:(https?:\/\/[^\]]+?\.pdf):([^\]]+)\]\]/g, '<a href="$1" target="_blank" rel="noopener">📄 $2</a>')
+    .replace(/\[\[PDF:(\/etude\/E\d{6}-[0-9A-F]{6}\.pdf):([^\]]+)\]\]/g, '<a href="$1" target="_blank" rel="noopener">📄 $2</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
   return { html: t, choix };
 }
@@ -166,7 +168,8 @@ function ajouter(role, contenu, meta, lecture, restauration, logId) {
 
 async function envoyer(texte, viaMicro) {
   texte = texte.trim();
-  if (!texte) return;
+  if (!texte) { if (viaMicro) silenceConversation(); return; }
+  if (viaMicro) silencesConv = 0;
   arreterLecture();
   ajouter("user", (viaMicro ? "🎤 " : "") + texte);
   q.value = "";
@@ -179,8 +182,8 @@ async function envoyer(texte, viaMicro) {
     const bulle = ajouter("bot", j.message, `${j.lang} · ${j.script} · ${j.intention || "-"} · source ${j.source} · ${j.duree_ms} ms` + (j.intention === "erreur_interne" ? " · détail dans data/erreurs.log" : ""), j.lecture, false, j.log_id);
     history.push({ role: "user", content: texte }, { role: "assistant", content: j.message });
     memoire.lang = j.lang; memoriser();
-    if (lectureActive && j.lecture) lire(j.lecture, bulle);
-  } catch (e) { ajouter("bot", "Erreur : " + e.message); }
+    if (lectureActive && j.lecture) lire(j.lecture, bulle); else finLecture();
+  } catch (e) { ajouter("bot", "Erreur : " + e.message); finLecture(); }
 }
 
 // ---------------------------------------------------------------- lecture à voix haute (BF8, BF9)
@@ -197,7 +200,41 @@ function majStopVoix() {
   b.hidden = !parle;
 }
 setInterval(majStopVoix, 300);
-document.addEventListener("keydown", e => { if (e.key === "Escape") arreterLecture(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { arreterLecture(); if (modeConv) basculerConversation(false); } });
+
+// ---------------------------------------------------------------- conversation vocale continue (BF13)
+// Dalila lit sa réponse, puis rouvre le micro toute seule ; la question part dès que le visiteur se tait.
+// Le micro ne s'ouvre qu'une fois la voix terminée (pas d'écho de Dalila). Deux silences de suite ou Échap : fin du mode.
+let modeConv = false, silencesConv = 0;
+const btnConv = $("conversation");
+function basculerConversation(actif) {
+  modeConv = actif; silencesConv = 0;
+  btnConv.setAttribute("aria-pressed", String(actif));
+  btnConv.textContent = actif ? "🗣 Conversation vocale : oui" : "🗣 Conversation vocale : non";
+  if (actif) {
+    if (!lectureActive) { lectureActive = true; majBoutonLecture(); }
+    dire("Conversation vocale : parlez après le signal, je réponds puis je vous réécoute. Échap pour arrêter.");
+    if (!recNav && !(enregistreur && enregistreur.state === "recording")) micro.onclick();
+  } else {
+    if (recNav) { try { recNav.abort(); } catch {} recNav = null; micro.classList.remove("enregistre"); q.classList.remove("dictee"); }
+    dire("Conversation vocale arrêtée.");
+  }
+}
+btnConv.onclick = () => basculerConversation(!modeConv);
+function finLecture() {
+  majStopVoix();
+  if (!modeConv) return;
+  setTimeout(() => {
+    const parle = (window._audio && !window._audio.paused && !window._audio.ended) || (window.speechSynthesis && speechSynthesis.speaking);
+    if (modeConv && !parle && !recNav && !(enregistreur && enregistreur.state === "recording")) micro.onclick();
+  }, 500);
+}
+function silenceConversation() {
+  if (!modeConv) return;
+  silencesConv += 1;
+  if (silencesConv >= 2) { basculerConversation(false); dire("Je n'entends plus rien : conversation vocale arrêtée. Cliquez sur 🗣 pour reprendre."); }
+  else { dire("Je n'ai rien entendu, je vous réécoute…"); finLecture(); }
+}
 function choisirVoix(code, repli) {
   const voix = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
   const exacte = voix.find(v => v.lang.toLowerCase() === code.toLowerCase());
@@ -217,17 +254,19 @@ async function lire(lecture, bulle) {
       if (r.status === 200) {
         if (lecture.note_repli) noter(bulle, lecture.note_repli.replace(/ في المتصفح هذا| في هاد المتصفح/, ""));
         window._audio = new Audio(URL.createObjectURL(await r.blob()));
+        window._audio.onended = finLecture;
         await window._audio.play();
         return;
       }
     } catch (e) { console.warn("Lecture serveur impossible, voix du navigateur", e); }
   }
-  if (!window.speechSynthesis) { noter(bulle, "La lecture vocale n'est pas disponible sur ce navigateur : la réponse reste en texte."); return; }
+  if (!window.speechSynthesis) { noter(bulle, "La lecture vocale n'est pas disponible sur ce navigateur : la réponse reste en texte."); finLecture(); return; }
   const { voix, repli } = choisirVoix(lecture.voix, lecture.repli);
-  if (!voix) { noter(bulle, `Aucune voix ${lecture.voix} sur ce navigateur : la réponse reste en texte.`); return; }
+  if (!voix) { noter(bulle, `Aucune voix ${lecture.voix} sur ce navigateur : la réponse reste en texte.`); finLecture(); return; }
   if (repli && lecture.note_repli) noter(bulle, lecture.note_repli);
   const u = new SpeechSynthesisUtterance(lecture.texte);
   u.voice = voix; u.lang = voix.lang; u.rate = 1;
+  u.onend = finLecture; u.onerror = finLecture;
   speechSynthesis.speak(u);
 }
 function noter(bulle, texte) {
@@ -466,6 +505,7 @@ async function transcrire() {
   if (niveauMax < 0.02 && niveauMax >= 0.003) {  // signal très faible sans parole nette : on tente quand même, le serveur amplifie
     await envoyerAudio(blob); return;
   }
+  if (modeConv && niveauMax < 0.02) { silenceConversation(); return; }  // conversation : personne n'a parlé
   if (niveauMax < 0.003) {  // flux muet : inutile d'envoyer
     const suivant = await microSuivant();
     if (suivant) {
@@ -493,9 +533,11 @@ function reconnaissanceNavigateur(lang, apercuSeulement) {
   rec.interimResults = true;   // texte provisoire au fil de la parole
   rec.continuous = true;       // ne s'arrête pas à la première pause
   rec.maxAlternatives = 1;
-  let definitif = "";
+  let definitif = "", pause = null;
   q.value = ""; q.classList.add("dictee");
   rec.onresult = e => {
+    clearTimeout(pause);
+    if (modeConv && !apercuSeulement) pause = setTimeout(() => { try { rec.stop(); } catch {} }, 1500);  // le visiteur s'est tu
     let provisoire = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
@@ -508,10 +550,11 @@ function reconnaissanceNavigateur(lang, apercuSeulement) {
     rec.onend = () => {};
   } else {
     micro.classList.add("enregistre");
-    dire(`Je vous écoute (${rec.lang})… le texte s'écrit pendant que vous parlez. Cliquez sur 🎤 pour envoyer.`);
+    dire(modeConv ? `🗣 Je vous écoute (${rec.lang})… la question part dès que vous vous taisez.`
+                  : `Je vous écoute (${rec.lang})… le texte s'écrit pendant que vous parlez. Cliquez sur 🎤 pour envoyer.`);
     rec.onerror = e => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") { dire("Micro bloqué dans cette fenêtre.", true); micBloque(); }
-      else if (e.error === "no-speech") dire("Je n'ai rien entendu : rapprochez-vous du micro et réessayez.", true);
+      else if (e.error === "no-speech") { if (!modeConv) dire("Je n'ai rien entendu : rapprochez-vous du micro et réessayez.", true); }  // en conversation : géré à la fin
       else if (e.error === "language-not-supported") dire(`Le navigateur ne reconnaît pas ${rec.lang} : choisissez une autre langue du micro.`, true);
       else if (e.error !== "aborted") dire("Je n'ai pas compris (" + e.error + ") : réessayez ou écrivez votre question.", true);
     };
@@ -519,6 +562,7 @@ function reconnaissanceNavigateur(lang, apercuSeulement) {
       micro.classList.remove("enregistre"); q.classList.remove("dictee"); recNav = null;
       const t = q.value.trim();
       if (t) { dire("Texte reconnu (navigateur)"); envoyer(t, true); }
+      else if (modeConv) silenceConversation();
     };
     recNav = rec;
   }

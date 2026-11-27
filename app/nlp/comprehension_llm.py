@@ -40,6 +40,8 @@ _INTENTIONS_LLM = {
     "service_afi": "un service de l'AFI : hypothèque, mainlevée, situation foncière, acte de précision, copie, enchère",
     "reglementation": "obligations de l'acheteur, règles de construction, réseaux, activités autorisées",
     "contact": "joindre l'AFI (adresse, téléphone)",
+    "voisinage": "activité des lots voisins d'un lot, compatibilité d'un lot avec le projet",
+    "demande_acquisition": "le visiteur veut réserver un lot / préparer ou déposer sa demande d'acquisition",
     "connaissance": "autre question sur l'AFI, l'APII, l'investissement industriel en Tunisie",
     "salutation": "bonjour ou « qui es-tu / que sais-tu faire »",
     "hors_perimetre": "sans rapport avec l'investissement industriel ou l'AFI (météo, sport, politique…)",

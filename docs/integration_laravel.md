@@ -143,9 +143,21 @@ par Dalila à chaque message (`lang` et `script` de la réponse) ; le sélecteur
 | `[[LOT:5112:Lot 15]]` | lien qui ouvre la fiche du lot 5112 |
 | `[[CHOIX:Sfax]]` | bouton ; au clic, envoyer le texte « Sfax » comme nouvelle question |
 | `[[PDF:https://…pdf:Cahier des charges]]` | lien vers le PDF (nouvel onglet) |
+| `[[PDF:/etude/E261127-E0FE74.pdf:Télécharger l'étude]]` | lien vers le PDF de l'étude de projet (servi par Dalila) |
 | `**texte**` | gras |
 
-Le champ `action` (ex. `ouvrir_zone:931006`) peut déclencher directement l'ouverture de la zone sur la carte.
+Le champ `action` peut déclencher une action de la carte :
+
+| `action` | À faire côté Laravel |
+|---|---|
+| `ouvrir_zone:931006` / `ouvrir_lot:5112` | centrer la carte sur la zone / ouvrir la fiche du lot |
+| `demande_brouillon:D261127-87AC` | rien (récapitulatif affiché, en attente de confirmation du visiteur) |
+| `ouvrir_demande:D261127-87AC` | ouvrir le **formulaire officiel** de demande d'acquisition prérempli avec la demande `GET /admin/demandes` correspondante (lot, zone, superficie, activité, emplois, investissement) ; le promoteur complète identité et pièces et valide lui-même ; passer ensuite la demande en `transmise` (`POST /admin/demandes/{ref}` `{"statut": "transmise"}`) |
+| `etude:E…` / `etude_terminee:E…` | étude de projet en cours / terminée ; le PDF est servi par Dalila à `/etude/<ref>.pdf` (relayer cette route) |
+
+**Promoteur connecté** : envoyer `contexte.promoteur_id` (jamais de données de dossier). Dalila ne lit pas les dossiers :
+à « où en est mon dossier ? », elle renvoie vers « Mes dossiers » de l'espace promoteur. **Lot sélectionné** : envoyer
+`contexte.lot_id` ; « qui sont les voisins ? » et « préparer ma demande » s'appliquent alors à ce lot.
 Le JavaScript de `app/static/index.html` (fonction `rendre`) fait exactement ces remplacements : à reprendre tel quel.
 
 **Avis et réclamations** : sous chaque réponse, 👍 / 👎 / « Réclamation » avec le `log_id` de la réponse

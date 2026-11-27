@@ -13,7 +13,8 @@ from app.nlp.lexique import concepts
 from app.nlp.normalise import normalise
 
 # Intentions (ordre = priorité de décision)
-INTENTIONS = ["confidentialite", "salutation", "merci", "hors_perimetre", "contact", "service_afi", "choix_service", "incitations", "reglementation",
+INTENTIONS = ["confidentialite", "salutation", "merci", "hors_perimetre", "voisinage", "demande_acquisition",
+              "demande_confirmer", "etude_projet", "suivi_dossier", "contact", "service_afi", "choix_service", "incitations", "reglementation",
               "recherche_proximite", "recherche_terrain", "comparaison", "qualification_projet", "procedure_acquisition",
               "fiche_zone", "connaissance"]
 
@@ -146,6 +147,14 @@ def _decider(e: dict, permissif: bool = False) -> str:
         return "salutation"
     if "Acte/qui_es_tu" in c and not [k for k in c if not k.startswith(("Acte/", "Organisme/AFI", "Theme/presentation"))]:
         return "salutation"  # « Hi! who are you? » : Dalila se présente
+    if "Acte/suivi" in c:
+        return "suivi_dossier"  # promoteur : état de son dossier (pas d'accès, réponse honnête)
+    if "Acte/etude" in c:
+        return "etude_projet"  # étude de projet guidée en 10 questions
+    if "Acte/voisinage" in c:
+        return "voisinage"  # « qui sont les voisins du lot 15 ? », « le lot convient-il à mon usine ? »
+    if "Acte/demande" in c and not ({"etapes", "documents", "conditions"} & set(themes)) and "Acte/comment" not in c:
+        return "demande_acquisition"  # « je veux réserver ce lot » : récapitulatif prérempli (BF11)
     if not permissif and hors_sujet(e):
         return "hors_perimetre"
     if "contact" in themes and not services:
