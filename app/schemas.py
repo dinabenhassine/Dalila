@@ -27,7 +27,7 @@ class ChatRequest(BaseModel):
     """F01/F02 — question écrite ou transcrite."""
 
     message: str = Field(min_length=1)
-    history: list[HistoryItem] = Field(default_factory=list)
+    history: list[HistoryItem] = Field(default_factory=list, max_length=60)  # au-delà : refus (charge, injection)
     lang: Lang | None = None  # langue de l'interface ; la langue réelle est détectée
     contexte: Contexte = Field(default_factory=Contexte)
     session_id: str | None = Field(default=None, max_length=64)

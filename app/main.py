@@ -16,10 +16,12 @@ from app.config import get_settings
 from app.pipeline import prechauffer, traiter
 from app.referentiel import LANGUES
 from app.schemas import AvisRequest, ChatRequest, ChatResponse, ReclamationRequest
+from app.securite import Securite, verifier_admin
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 app = FastAPI(title="Agent Dalila — AFI", version="0.1.0")
+app.add_middleware(Securite)  # débit par IP, en-têtes de sécurité (phase 6)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,
@@ -110,11 +112,8 @@ def reclamation(req: ReclamationRequest) -> dict:
 
 # ------------------------------------------------------------------ back-office : sources (BF15, CU14)
 def _admin(jeton: str | None) -> None:
-    attendu = get_settings().admin_token
-    if not attendu:
-        raise HTTPException(503, "Administration désactivée : définir ADMIN_TOKEN dans .env")
-    if jeton != attendu:
-        raise HTTPException(401, "Jeton d'administration invalide")
+    """Jeton comparé en temps constant ; adresse bloquée après 10 échecs (app/securite.py)."""
+    verifier_admin(jeton)
 
 
 @app.get("/admin/sources")

@@ -1,12 +1,12 @@
-fastapi==0.115.6
-uvicorn[standard]==0.32.1
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
 pydantic==2.10.4
 pydantic-settings==2.7.0
 sqlalchemy==2.0.36
 pymysql==1.1.1
 httpx==0.28.1
 pyyaml==6.0.2
-pytest==8.3.4
+pytest==9.2.0
 # Phase 2 : ontologie OWL/RDF + SPARQL, raisonneur OWL RL, recherche par le sens (ONNX, sans PyTorch), PDF
 rdflib==7.6.0
 owlrl==7.6.2

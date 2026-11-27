@@ -1,0 +1,35 @@
+# /etc/systemd/system/dalila.service — service de l'agent Dalila (phase 6)
+# Installation : sudo cp deploy/dalila.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#                sudo systemctl enable --now dalila
+[Unit]
+Description=Agent Dalila (AFI) - service FastAPI
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dalila
+Group=dalila
+WorkingDirectory=/opt/dalila
+EnvironmentFile=/opt/dalila/.env
+# Un seul processus : index, modèles et limite de débit en mémoire (≈ 6 ms par question écrite).
+# --proxy-headers : l'adresse vue est celle du visiteur transmise par Nginx (limite de débit, journal).
+ExecStart=/opt/dalila/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 \
+          --proxy-headers --forwarded-allow-ips=127.0.0.1 --timeout-keep-alive 40
+Restart=always
+RestartSec=3
+# Durcissement : système en lecture seule sauf data/ ; aucun privilège.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/dalila/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryMax=10G
+
+[Install]
+WantedBy=multi-user.target

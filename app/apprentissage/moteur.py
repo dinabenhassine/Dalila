@@ -156,6 +156,7 @@ def _concept_par_gemini(mot: str, exemples: list[str]) -> str | None:
     prompt = ("A visitor of Tunisia's industrial land agency used the word below (any language or dialect, maybe "
               "misspelled). Which ONE concept key does the word itself mean? Answer with the key only, or NONE.\n"
               f"Keys: {json.dumps(cibles)}\nWord: {mot}\nExamples of use:\n- " + "\n- ".join(exemples[:5]) + "\nKey:")
+    # (les exemples viennent du journal, déjà anonymisé à l'enregistrement)
     sortie = comprehension_llm._appeler(prompt, 8.0)
     if not sortie:
         return None

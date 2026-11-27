@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     # Origines autorisées à appeler le service (application Laravel de la carte).
     cors_origins: list[str] = Field(default=["https://carte.afi.nat.tn", "http://localhost:8000"])
 
+    # Limitation de débit par adresse IP (requêtes par minute) — phase 6.
+    debit_chat_par_minute: int = 30
+    debit_voix_par_minute: int = 12
+    debit_admin_par_minute: int = 120
+
 
 @lru_cache
 def get_settings() -> Settings:

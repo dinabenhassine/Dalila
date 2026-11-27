@@ -82,9 +82,13 @@ def disponible() -> bool:
 
 
 def _prompt(texte: str, historique: list[dict] | None) -> str:
+    """Question ANONYMISÉE avant l'envoi (téléphones, e-mails, CIN, RNE masqués) : l'offre gratuite de Gemini peut
+    utiliser les contenus reçus pour améliorer les produits de Google (BNF9, BNF16)."""
+    from app.journal import anonymiser
     from app.metier.donnees import referentiel
     zones = sorted({z.nom_fr for z in referentiel().zones.values() if z.nom_fr})
-    precedents = [m["content"] for m in (historique or []) if m.get("role") == "user"][-3:]
+    texte = anonymiser(texte)
+    precedents = [anonymiser(m["content"]) for m in (historique or []) if m.get("role") == "user"][-3:]
     contexte = ("Previous questions of the same visitor (for context only):\n- " + "\n- ".join(precedents) + "\n"
                 if precedents else "")
     return _CONSIGNE.format(
