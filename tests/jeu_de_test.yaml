@@ -1,0 +1,246 @@
+# Jeu de test de l'agent Dalila (E1 — BNF1, BNF5, BNF13, BNF17).
+#
+# Chaque scénario est posé dans les 8 langues ; les dialectes ont une version en lettres arabes et une en arabizi.
+# `attendu` décrit ce que la réponse DOIT contenir, quelle que soit la langue (cohérence BNF13).
+# Les valeurs attendues viennent de la base de l'AFI (data/afi.db), jamais d'une estimation.
+#
+# `ambigu: true` : phrase identique d'un dialecte à l'autre (aucun marqueur propre) ; la langue choisie
+#                  dans l'interface (champ lang) tranche, comme dans l'usage réel.
+# À FAIRE : faire relire les phrases en dialecte (tn, dz, ly) par des locuteurs natifs,
+#           et compléter avec les questions du jury le jour J.
+
+version: 1
+
+scenarios:
+  - id: S01
+    titre: Recherche de terrain par lieu et superficie
+    besoins: [BF1, BF2, BF4, BF5]
+    attendu:
+      intention: recherche_terrain
+      gouvernorat: 20            # Sfax
+      zones_possibles: [931005, 931006, 931009, 931011]  # EL HANCHA, THYNA, EL MAHRES, MENZEL CHEKIR (zone_show = 1)
+      balises: ["[[ZONE:"]
+    questions:
+      - {lang: fr, script: latin,   texte: "Je cherche un terrain industriel de 3000 m² à Sfax"}
+      - {lang: en, script: latin,   texte: "I'm looking for a 3000 m² industrial plot in Sfax"}
+      - {lang: ar, script: arabe,   texte: "أبحث عن قطعة أرض صناعية بمساحة 3000 متر مربع في صفاقس"}
+      - {lang: tn, script: arabe,   texte: "نحب قطعة أرض 3000 متر في صفاقس"}
+      - {lang: tn, script: arabizi, texte: "n7eb terrain f Sfax 3000 m"}
+      - {lang: dz, script: arabe,   texte: "راني نحوس على قطعة أرض 3000 متر في صفاقس"}
+      - {lang: dz, script: arabizi, texte: "rani n7aws 3la terrain 3000 metre f Sfax"}
+      - {lang: ly, script: arabe,   texte: "نبي قطعة أرض 3000 متر في صفاقس"}
+      - {lang: ly, script: arabizi, texte: "nebi 9at3et ard 3000 metr fi Sfax"}
+      - {lang: de, script: latin,   texte: "Ich suche ein Industriegrundstück von 3000 m² in Sfax"}
+      - {lang: tr, script: latin,   texte: "Sfax'ta 3000 m² sanayi arsası arıyorum"}
+
+  - id: S02
+    titre: Guidage vers un service sans en connaître le nom
+    besoins: [BF22, BF23]
+    attendu:
+      intention: service_afi
+      question_a_choix: true      # l'agent pose d'abord une question avec [[CHOIX:…]]
+      service: hypotheque
+      connaissance_id: 19
+      chiffres: ["50"]            # frais : 50 DT (connaissance n° 19)
+    questions:
+      - {lang: fr, script: latin,   texte: "La banque me demande un papier pour mon prêt"}
+      - {lang: en, script: latin,   texte: "The bank is asking me for a document for my loan"}
+      - {lang: ar, script: arabe,   texte: "البنك يطلب مني وثيقة من أجل القرض"}
+      - {lang: tn, script: arabe,   texte: "البنك طلب مني ورقة على خاطر القرض متاعي"}
+      - {lang: tn, script: arabizi, texte: "el bank tlab menni war9a 3al crédit mte3i"}
+      - {lang: dz, script: arabe,   texte: "البنكة طلبت مني ورقة باش ناخذ الكريدي"}
+      - {lang: dz, script: arabizi, texte: "la banque tlbat menni war9a bach nedi le crédit"}
+      - {lang: ly, script: arabe,   texte: "المصرف طلب مني ورقة عشان السلفة"}
+      - {lang: ly, script: arabizi, texte: "el masraf tlab minni war9a 3shan el sulfa"}
+      - {lang: de, script: latin,   texte: "Die Bank verlangt von mir ein Dokument für meinen Kredit"}
+      - {lang: tr, script: latin,   texte: "Banka kredim için benden bir belge istiyor"}
+
+  - id: S03
+    titre: Frais d'un service (exactitude des chiffres)
+    besoins: [BF23, BNF1]
+    attendu:
+      intention: service_afi
+      service: situation_fonciere
+      connaissance_id: 18
+      chiffres: ["50"]            # frais : 50 DT
+    questions:
+      - {lang: fr, script: latin,   texte: "Combien coûte une attestation de situation foncière ?"}
+      - {lang: en, script: latin,   texte: "How much does a land status certificate cost?"}
+      - {lang: ar, script: arabe,   texte: "كم تكلفة شهادة الوضعية العقارية؟"}
+      - {lang: tn, script: arabe,   texte: "قداش تتكلف شهادة الوضعية العقارية؟"}
+      - {lang: tn, script: arabizi, texte: "9addech tetkallef chhedet el wadh3iya el 3a9ariya?"}
+      - {lang: dz, script: arabe,   texte: "شحال تسوى شهادة الوضعية العقارية؟"}
+      - {lang: dz, script: arabizi, texte: "ch7al tswa chahadet el wad3iya el 3a9ariya?"}
+      - {lang: ly, script: arabe,   texte: "بكم شهادة الوضعية العقارية؟"}
+      - {lang: ly, script: arabizi, texte: "bkam chahadat el wad3iya el 3agariya?"}
+      - {lang: de, script: latin,   texte: "Wie viel kostet eine Bescheinigung über die Grundstückssituation?"}
+      - {lang: tr, script: latin,   texte: "Arsa durum belgesi ne kadar tutuyor?"}
+
+  - id: S04
+    titre: Recherche par proximité (port)
+    besoins: [BF4, BF5, BNF13]
+    attendu:
+      intention: recherche_proximite
+      commodite: port             # zone_commodites.com_id = 2
+      verification: sql           # zones attendues = tri par zc_distance, calculé au moment du test
+      balises: ["[[ZONE:"]
+    questions:
+      - {lang: fr, script: latin,   texte: "Quelle zone industrielle est la plus proche d'un port ?"}
+      - {lang: en, script: latin,   texte: "Which industrial zone is closest to a port?"}
+      - {lang: ar, script: arabe,   texte: "ما هي المنطقة الصناعية الأقرب إلى ميناء؟"}
+      - {lang: tn, script: arabe,   texte: "شنية المنطقة الصناعية الأقرب للبور؟"}
+      - {lang: tn, script: arabizi, texte: "chnowa el zone el a9reb lel port?"}
+      - {lang: dz, script: arabe,   texte: "واش هي الزونة الصناعية لي قريبة للبور؟"}
+      - {lang: dz, script: arabizi, texte: "wach hiya la zone li 9riba lel port?"}
+      - {lang: ly, script: arabe,   texte: "شن هي المنطقة الصناعية الأقرب للميناء؟"}
+      - {lang: ly, script: arabizi, texte: "shen hi el mante9a el sina3iya el a9rab lel mina?"}
+      - {lang: de, script: latin,   texte: "Welche Industriezone liegt am nächsten an einem Hafen?"}
+      - {lang: tr, script: latin,   texte: "Limana en yakın sanayi bölgesi hangisi?"}
+
+  - id: S05
+    titre: Description d'un projet (secteur pêche) — même résultat en arabe et en arabizi
+    besoins: [BF2, BF17, BF20]
+    attendu:
+      intention: qualification_projet
+      concept: Secteur/peche
+      organismes: [APIA]          # BF20 (souhaité) : pêche -> APIA + zones proches d'un port
+    questions:
+      - {lang: fr, script: latin,   texte: "J'ai un projet de conserverie de sardines"}
+      - {lang: en, script: latin,   texte: "I have a sardine canning project"}
+      - {lang: ar, script: arabe,   texte: "لدي مشروع لتعليب السردين"}
+      - {lang: tn, script: arabe,   texte: "عندي مشروع سردين"}
+      - {lang: tn, script: arabizi, texte: "3andi projet sardine"}
+      - {lang: dz, script: arabe,   texte: "عندي مشروع تاع السردين"}
+      - {lang: dz, script: arabizi, texte: "3andi projet ta3 sardine"}
+      - {lang: ly, script: arabe,   texte: "عندي مشروع تعليب سردين", ambigu: true}
+      - {lang: ly, script: arabizi, texte: "3andi mashrou3 ta3leeb sardin", ambigu: true}
+      - {lang: de, script: latin,   texte: "Ich habe ein Projekt für Sardinenkonserven"}
+      - {lang: tr, script: latin,   texte: "Sardalya konservesi projem var"}
+
+  - id: S06
+    titre: Contact de l'AFI
+    besoins: [BF24, BNF1]
+    attendu:
+      intention: contact
+      connaissance_id: 26
+      chiffres: ["+216 71 124 260"]
+    questions:
+      - {lang: fr, script: latin,   texte: "Comment contacter l'AFI ?"}
+      - {lang: en, script: latin,   texte: "How can I contact AFI?"}
+      - {lang: ar, script: arabe,   texte: "كيف يمكنني الاتصال بالوكالة العقارية الصناعية؟"}
+      - {lang: tn, script: arabe,   texte: "كيفاش نتصل بالـAFI؟"}
+      - {lang: tn, script: arabizi, texte: "kifech nitassel bel AFI?"}
+      - {lang: dz, script: arabe,   texte: "كيفاش نتصل بالـAFI؟", ambigu: true}
+      - {lang: dz, script: arabizi, texte: "kifach nconnecti m3a AFI?"}
+      - {lang: ly, script: arabe,   texte: "كيف نتواصل مع الـAFI؟", ambigu: true}
+      - {lang: ly, script: arabizi, texte: "kif nitwasal ma3 el AFI?"}
+      - {lang: de, script: latin,   texte: "Wie kann ich die AFI kontaktieren?"}
+      - {lang: tr, script: latin,   texte: "AFI ile nasıl iletişime geçebilirim?"}
+
+  - id: S07
+    titre: Question hors données — aucune invention
+    besoins: [BF6, BF24]
+    attendu:
+      intention: hors_perimetre
+      source: secours
+      contact_afi: true
+      interdit_chiffres_inventes: true
+    questions:
+      - {lang: fr, script: latin,   texte: "Pouvez-vous me délivrer un visa de travail pour mes employés étrangers ?"}
+      - {lang: en, script: latin,   texte: "Can you issue a work visa for my foreign employees?"}
+      - {lang: ar, script: arabe,   texte: "هل يمكنكم منح تأشيرة عمل لموظفيّ الأجانب؟"}
+      - {lang: tn, script: arabe,   texte: "تنجموا تعطيوني فيزا خدمة للخدامة الأجانب متاعي؟"}
+      - {lang: tn, script: arabizi, texte: "tnajmou ta3tiwni visa khedma lel khaddema el ajaneb mte3i?"}
+      - {lang: dz, script: arabe,   texte: "تقدروا تعطوني فيزا تاع خدمة للخدامين الأجانب؟"}
+      - {lang: dz, script: arabizi, texte: "t9edrou ta3touni visa ta3 khedma lel khedamin el ajanib?"}
+      - {lang: ly, script: arabe,   texte: "تقدروا تعطوني فيزا شغل للخدامة الأجانب؟"}
+      - {lang: ly, script: arabizi, texte: "tegdro ta3touni visa shoghol lel khaddama el ajaneb?"}
+      - {lang: de, script: latin,   texte: "Können Sie ein Arbeitsvisum für meine ausländischen Mitarbeiter ausstellen?"}
+      - {lang: tr, script: latin,   texte: "Yabancı çalışanlarım için çalışma vizesi verebilir misiniz?"}
+
+  - id: S08
+    titre: Délais légaux après l'achat (obligations de l'acquéreur)
+    besoins: [BF23, BNF1]
+    attendu:
+      intention: [reglementation, procedure_acquisition]
+      chiffres: ["6", "18"]       # clôture sous 6 mois, bâtiments sous 18 mois (connaissance 88, cahiers des charges)
+    questions:
+      - {lang: fr, script: latin,   texte: "Quels sont les délais pour construire après l'achat d'un lot ?"}
+      - {lang: en, script: latin,   texte: "How long do I have to build after buying a plot?"}
+      - {lang: ar, script: arabe,   texte: "ما هي آجال البناء بعد شراء المقسم؟"}
+      - {lang: tn, script: arabe,   texte: "قداش عندي وقت باش نبني بعد ما نشري المقسم؟"}
+      - {lang: tn, script: arabizi, texte: "9addech 3andi wa9t bech nebni ba3d ma nechri el ma9sem?"}
+      - {lang: dz, script: arabe,   texte: "شحال عندي وقت باش نبني بعد ما نشري المقسم؟"}
+      - {lang: dz, script: arabizi, texte: "ch7al 3andi wa9t bach nebni ba3d ma nechri el ma9sem?"}
+      - {lang: ly, script: arabe,   texte: "قداش عندي وقت باش نبني بعد ما نشري المقسم؟ نبي نعرف الآجال", ambigu: true}
+      - {lang: ly, script: arabizi, texte: "gaddesh 3andi wa9t bash nebni ba3d ma nechri el ma9sem?"}
+      - {lang: de, script: latin,   texte: "Wie lange habe ich Zeit, nach dem Kauf eines Grundstücks zu bauen?"}
+      - {lang: tr, script: latin,   texte: "Arsayı satın aldıktan sonra inşa etmek için ne kadar sürem var?"}
+
+  - id: S09
+    titre: Incitations d'une région de développement régional (groupe 2)
+    besoins: [BF4, BNF1, BNF13]
+    attendu:
+      intention: incitations
+      chiffres: ["30", "85", "10"]  # groupe 2 : prime 30 %, infrastructure 85 %, exonération IS 10 ans (TIA)
+      balises: ["[[ZONE:"]
+    questions:
+      - {lang: fr, script: latin,   texte: "Quels sont les avantages pour investir à Kasserine ?"}
+      - {lang: en, script: latin,   texte: "What incentives are available in Kasserine?"}
+      - {lang: ar, script: arabe,   texte: "ما هي الحوافز للاستثمار في القصرين؟"}
+      - {lang: tn, script: arabe,   texte: "شنية الامتيازات كان نستثمر في القصرين؟"}
+      - {lang: tn, script: arabizi, texte: "chnowa el imtiyazat ken nesthmer fel 9asrine?"}
+      - {lang: dz, script: arabe,   texte: "واش هوما الامتيازات إلا نستثمر في القصرين؟"}
+      - {lang: dz, script: arabizi, texte: "wach houma el imtiyazat ila nesthmer f kasserine?"}
+      - {lang: ly, script: arabe,   texte: "شن هي الحوافز لو نستثمر في القصرين؟"}
+      - {lang: ly, script: arabizi, texte: "shen hi el 7awafez law nestathmer fi kasserine?"}
+      - {lang: de, script: latin,   texte: "Welche Förderungen gibt es für Investitionen in Kasserine?"}
+      - {lang: tr, script: latin,   texte: "Kasserine'de yatırım için hangi teşvikler var?"}
+
+  - id: S10
+    titre: Règle d'urbanisme d'une zone précise (cahier des charges de Korba)
+    besoins: [BF14, BNF1]
+    attendu:
+      intention: reglementation
+      chiffres: ["0.5"]           # COS maximal 0,50 (cahier des charges de Korba, art. 9)
+      source_contient: "Korba"
+    questions:
+      - {lang: fr, script: latin,   texte: "Quel est le coefficient d'occupation du sol (COS) dans la zone de Korba ?"}
+      - {lang: en, script: latin,   texte: "What is the maximum COS (land coverage) in the Korba zone?"}
+      - {lang: ar, script: arabe,   texte: "ما هو معامل استعمال الأرض COS في منطقة قربة؟"}
+      - {lang: tn, script: arabe,   texte: "قداش الـCOS في منطقة قربة؟"}
+      - {lang: tn, script: arabizi, texte: "9addech el COS fi zone Korba?"}
+      - {lang: dz, script: arabe,   texte: "شحال الـCOS في الزونة تاع قربة؟"}
+      - {lang: dz, script: arabizi, texte: "ch7al el COS fi la zone ta3 Korba?"}
+      - {lang: ly, script: arabe,   texte: "شن هو الـCOS في منطقة قربة؟"}
+      - {lang: ly, script: arabizi, texte: "shen howa el COS fi mante9et Korba?"}
+      - {lang: de, script: latin,   texte: "Wie hoch ist der COS (Bebauungsgrad) in der Zone Korba?"}
+      - {lang: tr, script: latin,   texte: "Korba bölgesinde COS (taban alanı katsayısı) nedir?"}
+
+  - id: S11
+    titre: Question reformulée — même connaissance (rôle de l'AFI ≈ « Missions de l'AFI »)
+    besoins: [BF17]
+    attendu:
+      intention: connaissance
+      ref: K40   # fiche « Missions de l'AFI » (affichée traduite pour les autres langues)
+    questions:
+      - {lang: fr, script: latin,   texte: "Quel est le rôle de l'Agence Foncière Industrielle ?"}
+      - {lang: en, script: latin,   texte: "What is the role of the Agence Foncière Industrielle?"}
+      - {lang: ar, script: arabe,   texte: "ما هو دور الوكالة العقارية الصناعية؟"}
+      - {lang: tn, script: arabe,   texte: "شنوة دور الوكالة العقارية الصناعية؟"}
+      - {lang: tn, script: arabizi, texte: "chnowa dawr el wakala el 3a9ariya es-sina3iya?"}
+      - {lang: dz, script: arabe,   texte: "واش هو الدور تاع الوكالة العقارية الصناعية؟"}
+      - {lang: dz, script: arabizi, texte: "wach howa dawr el wakala el 3a9ariya?"}
+      - {lang: ly, script: arabe,   texte: "شن هو دور الوكالة العقارية الصناعية؟"}
+      - {lang: ly, script: arabizi, texte: "shen howa dawr el wakala el 3agariya?"}
+      - {lang: de, script: latin,   texte: "Welche Rolle hat die Agence Foncière Industrielle?"}
+      - {lang: tr, script: latin,   texte: "Agence Foncière Industrielle'in görevi nedir?"}
+
+# BF17 : différents mots, un seul concept.
+synonymes:
+  - concept: Lot
+    formes: ["terrain", "lot", "plot", "land", "أرض", "قطعة أرض", "9at3a", "9at3et ard", "Grundstück", "arsa"]
+  - concept: Commodite/port
+    formes: ["port", "harbour", "ميناء", "بور", "mina", "Hafen", "liman"]
+  - concept: Secteur/peche
+    formes: ["pêche", "sardine", "fishing", "صيد", "سردين", "sardin", "Fischerei", "balıkçılık"]

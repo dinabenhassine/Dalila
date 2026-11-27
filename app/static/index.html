@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dalila — démo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f4e9c'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='Arial'%3ED%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --bg:#f4f6fa; --card:#fff; --text:#1c2433; --muted:#6b7385; --brand:#1f4e9c; --user:#1f4e9c; --chip:#e8eefb; --border:#dde3ee; --rec:#d23b2a; --ok:#1d7a45; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12161f; --card:#1b2130; --text:#e7ebf3; --muted:#9aa3b5; --brand:#7fa7ff; --user:#2d5fb8; --chip:#26304a; --border:#2c3548; --rec:#ff6b5a; --ok:#5fd394; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px; background:var(--brand); color:#fff; display:flex; gap:10px 16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; min-width:200px; }
+  header label { font-size:14px; display:flex; gap:6px; align-items:center; }
+  header select { padding:4px 6px; border-radius:6px; border:0; }
+  .bascule { background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.5); color:#fff; border-radius:16px; padding:4px 12px; cursor:pointer; font:inherit; font-size:14px; }
+  .bascule[aria-pressed="true"] { background:#fff; color:var(--brand); }
+  #fil { max-width:860px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:10px; padding-bottom:120px; }
+  .msg { padding:10px 14px; border-radius:12px; max-width:92%; white-space:pre-wrap; line-height:1.45; overflow-wrap:anywhere; }
+  .bot { background:var(--card); border:1px solid var(--border); align-self:flex-start; }
+  .user { background:var(--user); color:#fff; align-self:flex-end; }
+  .meta { font-size:11px; color:var(--muted); margin-top:6px; }
+  .note { font-size:12px; color:var(--muted); margin-top:4px; font-style:italic; }
+  .tag { background:var(--chip); border-radius:6px; padding:0 5px; font-weight:600; }
+  .choix { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .choix button, .relire { border:1px solid var(--brand); color:var(--brand); background:transparent; border-radius:16px; padding:5px 12px; cursor:pointer; font:inherit; }
+  .choix button:hover { background:var(--chip); }
+  .relire { font-size:12px; padding:2px 10px; margin-top:6px; }
+  form { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--border); padding:12px 16px; }
+  form > div { max-width:860px; margin:0 auto; display:flex; gap:8px; align-items:center; }
+  input { flex:1; min-width:0; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); font:inherit; }
+  form button { padding:10px 16px; border:0; border-radius:8px; background:var(--brand); color:#fff; font:inherit; cursor:pointer; }
+  #micro, #fichier-btn { width:44px; padding:10px 0; font-size:18px; background:var(--chip); color:var(--brand); }
+  #micro.enregistre { background:var(--rec); color:#fff; animation: pulse 1.2s infinite; }
+  #micro:disabled { opacity:.5; cursor:wait; }
+  @keyframes pulse { 50% { opacity:.65; } }
+  @media (prefers-reduced-motion: reduce) { #micro.enregistre { animation:none; } }
+  #etat { max-width:860px; margin:0 auto 6px; font-size:12px; color:var(--muted); min-height:16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  #etat .alerte { color:var(--rec); }
+  #niveau { width:120px; height:8px; border-radius:4px; background:var(--chip); overflow:hidden; display:none; }
+  #niveau span { display:block; height:100%; width:0; background:var(--ok); transition:width .1s; }
+  #micros { font-size:12px; max-width:220px; padding:2px 4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); display:none; }
+  .exemples button { font-size:13px; }
+  a { color:var(--brand); }
+  dialog { border:1px solid var(--border); border-radius:12px; background:var(--card); color:var(--text); max-width:420px; padding:18px 20px; }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  dialog h2 { font-size:17px; margin:0 0 8px; }
+  dialog p { margin:0 0 14px; font-size:14px; line-height:1.5; }
+  dialog .actions { display:flex; gap:8px; justify-content:flex-end; }
+  dialog button { padding:8px 14px; border-radius:8px; border:1px solid var(--brand); font:inherit; cursor:pointer; }
+  dialog .accepter { background:var(--brand); color:#fff; } dialog .refuser { background:transparent; color:var(--brand); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dalila — assistante de l'AFI (démo)</h1>
+  <button type="button" id="nouvelle" class="bascule" title="Effacer la conversation et recommencer">🗑 Nouvelle conversation</button>
+  <button type="button" id="lecture" class="bascule" aria-pressed="false" title="Lire les réponses à voix haute">🔈 Lecture vocale : non</button>
+  <label for="lang">Langue de l'interface
+    <select id="lang">
+      <option value="">auto</option><option>fr</option><option>en</option><option>ar</option><option>tn</option>
+      <option>dz</option><option>ly</option><option>de</option><option>tr</option>
+    </select>
+  </label>
+</header>
+<main id="fil">
+  <div class="msg bot">Posez une question dans n'importe laquelle des 8 langues, à l'écrit ou au micro 🎤, ou essayez un exemple :
+    <div class="choix exemples" id="exemples"></div>
+  </div>
+</main>
+<form id="f">
+  <div id="etat"><span id="etat-texte" aria-live="polite"></span><div id="niveau" aria-hidden="true"><span></span></div>
+    <label for="micros" class="sr"></label><select id="micros" title="Micro utilisé" aria-label="Micro utilisé"></select></div>
+  <div>
+    <button type="button" id="micro" title="Dicter la question" aria-label="Dicter la question">🎤</button>
+    <button type="button" id="fichier-btn" title="Envoyer un fichier audio (WAV, MP3, WebM…)" aria-label="Envoyer un fichier audio">📁</button>
+    <input type="file" id="fichier" accept="audio/*,.wav,.mp3,.webm,.ogg,.m4a" hidden>
+    <input id="q" maxlength="500" placeholder="Votre question… (n7eb terrain f Sfax, Which region gives the best incentives?…)" autocomplete="off">
+    <button>Envoyer</button>
+    <button type="button" id="stop-voix" hidden onclick="arreterLecture()" title="Couper la voix (Échap)" style="background:var(--rec)">⏹ Arrêter la voix</button>
+  </div>
+</form>
+<dialog id="consentement">
+  <h2>Utiliser le micro ?</h2>
+  <p>Dalila va écouter votre question pour l'écrire, puis y répondre. Le texte reconnu s'affiche avant d'être traité.
+     L'enregistrement est transformé en texte puis effacé : il n'est pas conservé.</p>
+  <div class="actions"><button type="button" class="refuser" value="non">Non merci</button><button type="button" class="accepter" value="oui">Autoriser le micro</button></div>
+</dialog>
+<script>
+const EXEMPLES = [
+  "Je veux créer une unité de transformation d'huile d'olive. J'ai besoin d'environ 3 000 m² près de Sfax.",
+  "n7eb terrain f Sfax 3000 m", "3andi projet sardine", "Which region gives me the best incentives?",
+  "ما هي الوثائق المطلوبة لتقديم الطلب؟", "La banque me demande un papier pour mon prêt",
+  "Quel est le COS dans la zone de Korba ?", "Je veux comparer El Krib et Sbikha 2",
+  "Kasserine'de yatırım için hangi teşvikler var?", "donne moi le nom des promoteurs de Korba"];
+const $ = id => document.getElementById(id);
+const fil = $("fil"), q = $("q"), langSel = $("lang"), etat = $("etat-texte"), micro = $("micro"), btnLecture = $("lecture");
+const barre = $("niveau"), selMicro = $("micros");
+// Conversation gardée dans l'onglet (sessionStorage) : un rafraîchissement ne l'efface plus.
+const MEMOIRE = "dalila-conversation";
+let memoire = { session: Math.random().toString(36).slice(2), history: [], bulles: [], lang: null };
+try { const m = JSON.parse(sessionStorage.getItem(MEMOIRE)); if (m && m.session) memoire = m; } catch {}
+const history = memoire.history;
+const session = memoire.session;
+function memoriser() { try { sessionStorage.setItem(MEMOIRE, JSON.stringify(memoire)); } catch {} }
+let config = { stt: {}, tts: "navigateur", voix: {}, audio_max_s: 30 };
+let derniereLangue = null;       // langue détectée de la conversation (indice pour la reconnaissance)
+let lectureActive = lireStockage("dalila-lecture") === "1";
+fetch("/voix/config").then(r => r.json()).then(c => config = c).catch(() => {});
+
+function diag(etape, detail) {  // journal du micro côté serveur (aucun son envoyé)
+  try { fetch("/voix/diagnostic", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ etape, detail: String(detail ?? ""), navigateur: navigator.userAgent.slice(0, 120) }) }); } catch {}
+}
+function lireStockage(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+function ecrireStockage(k, v) { try { sessionStorage.setItem(k, v); } catch {} }
+function esc(s) { return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function dire(texte, alerte) { etat.textContent = texte || ""; etat.className = alerte ? "alerte" : ""; }
+
+function rendre(texte) {
+  const choix = [];
+  let t = texte.replace(/\[\[CHOIX:([^\]]+)\]\]\n?/g, (_, c) => { choix.push(c); return ""; }).trim();
+  t = esc(t)
+    .replace(/\[\[ZONE:(\d+):([^\]]+)\]\]/g, '<span class="tag" title="zone $1">📍 $2</span>')
+    .replace(/\[\[LOT:(\d+):([^\]]+)\]\]/g, '<span class="tag" title="lot $1">▦ $2</span>')
+    .replace(/\[\[PDF:(https?:\/\/[^\]]+?\.pdf):([^\]]+)\]\]/g, '<a href="$1" target="_blank" rel="noopener">📄 $2</a>')
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  return { html: t, choix };
+}
+
+function ajouter(role, contenu, meta, lecture, restauration) {
+  if (!restauration) { memoire.bulles.push({ role, contenu, meta: meta || null, lecture: lecture || null }); memoriser(); }
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.dir = "auto";
+  if (role === "user") { d.textContent = contenu; }
+  else {
+    const r = rendre(contenu);
+    d.innerHTML = r.html;
+    if (r.choix.length) {
+      const c = document.createElement("div"); c.className = "choix";
+      r.choix.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = x; b.onclick = () => envoyer(x); c.appendChild(b); });
+      d.appendChild(c);
+    }
+    if (lecture) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "relire"; b.textContent = "🔊 Écouter";
+      b.onclick = () => lire(lecture, d); d.appendChild(b);
+    }
+    if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; d.appendChild(m); }
+  }
+  fil.appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "end" });
+  return d;
+}
+
+async function envoyer(texte, viaMicro) {
+  texte = texte.trim();
+  if (!texte) return;
+  arreterLecture();
+  ajouter("user", (viaMicro ? "🎤 " : "") + texte);
+  q.value = "";
+  try {
+    const r = await fetch("/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: texte, history: history.slice(-20), lang: langSel.value || null, session_id: session, voix: true }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(JSON.stringify(j.detail || j));
+    derniereLangue = j.lang;
+    const bulle = ajouter("bot", j.message, `${j.lang} · ${j.script} · ${j.intention || "-"} · source ${j.source} · ${j.duree_ms} ms`, j.lecture);
+    history.push({ role: "user", content: texte }, { role: "assistant", content: j.message });
+    memoire.lang = j.lang; memoriser();
+    if (lectureActive && j.lecture) lire(j.lecture, bulle);
+  } catch (e) { ajouter("bot", "Erreur : " + e.message); }
+}
+
+// ---------------------------------------------------------------- lecture à voix haute (BF8, BF9)
+function arreterLecture() {
+  try { speechSynthesis.cancel(); } catch {}
+  if (window._audio) { window._audio.pause(); window._audio = null; }
+  majStopVoix();
+}
+// Bouton « Arrêter la voix » visible pendant que Dalila parle ; la touche Échap coupe aussi.
+function majStopVoix() {
+  const b = document.getElementById("stop-voix");
+  if (!b) return;
+  const parle = (window._audio && !window._audio.paused && !window._audio.ended) || (window.speechSynthesis && speechSynthesis.speaking);
+  b.hidden = !parle;
+}
+setInterval(majStopVoix, 300);
+document.addEventListener("keydown", e => { if (e.key === "Escape") arreterLecture(); });
+function choisirVoix(code, repli) {
+  const voix = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+  const exacte = voix.find(v => v.lang.toLowerCase() === code.toLowerCase());
+  if (exacte) return { voix: exacte, repli: false };
+  const base = repli || code.split("-")[0];
+  const proche = voix.find(v => v.lang.toLowerCase().startsWith(base));
+  return { voix: proche || null, repli: !!proche };
+}
+async function lire(lecture, bulle) {
+  arreterLecture();
+  if (!lecture || !lecture.texte) return;
+  if (lecture.moteur && lecture.moteur !== "navigateur") {  // voix du serveur (Piper ou Azure) : toutes les langues
+    try {
+      if (bulle) bulle.classList.add("lit");
+      const r = await fetch("/voix/lire", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texte: lecture.texte, lang: lecture.lang || derniereLangue }) });
+      if (r.status === 200) {
+        if (lecture.note_repli) noter(bulle, lecture.note_repli.replace(/ في المتصفح هذا| في هاد المتصفح/, ""));
+        window._audio = new Audio(URL.createObjectURL(await r.blob()));
+        await window._audio.play();
+        return;
+      }
+    } catch (e) { console.warn("Lecture serveur impossible, voix du navigateur", e); }
+  }
+  if (!window.speechSynthesis) { noter(bulle, "La lecture vocale n'est pas disponible sur ce navigateur : la réponse reste en texte."); return; }
+  const { voix, repli } = choisirVoix(lecture.voix, lecture.repli);
+  if (!voix) { noter(bulle, `Aucune voix ${lecture.voix} sur ce navigateur : la réponse reste en texte.`); return; }
+  if (repli && lecture.note_repli) noter(bulle, lecture.note_repli);
+  const u = new SpeechSynthesisUtterance(lecture.texte);
+  u.voice = voix; u.lang = voix.lang; u.rate = 1;
+  speechSynthesis.speak(u);
+}
+function noter(bulle, texte) {
+  if (!bulle || bulle.querySelector(".note")) return;
+  const n = document.createElement("div"); n.className = "note"; n.textContent = texte; bulle.appendChild(n);
+}
+function majBoutonLecture() {
+  btnLecture.setAttribute("aria-pressed", String(lectureActive));
+  btnLecture.textContent = lectureActive ? "🔊 Lecture vocale : oui" : "🔈 Lecture vocale : non";
+}
+btnLecture.onclick = () => { lectureActive = !lectureActive; ecrireStockage("dalila-lecture", lectureActive ? "1" : "0"); if (!lectureActive) arreterLecture(); majBoutonLecture(); };
+majBoutonLecture();
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
+
+// ---------------------------------------------------------------- micro (BF7, BNF8) : consentement, enregistrement, transcription
+let enregistreur = null, flux = null, morceaux = [], minuterie = null, silence = null;
+
+function demanderConsentement() {
+  if (lireStockage("dalila-micro") === "oui") return Promise.resolve(true);
+  const dlg = $("consentement");
+  return new Promise(res => {
+    dlg.querySelectorAll("button").forEach(b => b.onclick = () => { dlg.close(); const ok = b.value === "oui"; if (ok) ecrireStockage("dalila-micro", "oui"); res(ok); });
+    dlg.showModal();
+  });
+}
+
+// Langue parlée détectée automatiquement par le serveur, sauf si une langue est choisie dans le menu.
+function langueMicro() { return langSel.value || null; }
+
+micro.onclick = async () => {
+  if (enregistreur && enregistreur.state === "recording") { diag("arret-clic", ""); enregistreur.stop(); return; }
+  diag("clic", "langue=" + (langueMicro() || "auto") + " securise=" + window.isSecureContext + " mediaDevices=" + !!navigator.mediaDevices);
+  arreterLecture();
+  if (!(await demanderConsentement())) { diag("consentement", "refusé"); dire("Micro non utilisé : vous pouvez écrire votre question."); return; }
+  const lang = langueMicro();
+  if (lang && config.stt[lang] === "navigateur") { reconnaissanceNavigateur(lang); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { reconnaissanceNavigateur(lang || "fr"); return; }
+  const choisi = selMicro.value || lireStockage("dalila-micro-id");
+  try {
+    dire("Autorisez le micro si le navigateur le demande…");
+    // Certains navigateurs intégrés ne répondent jamais à la demande d'accès : au bout de 8 s, on le dit.
+    const delai = new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("délai"), { name: "NotAllowedError" })), 8000));
+    flux = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: choisi ? { ideal: choisi } : undefined, channelCount: 1,
+      echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), delai]);
+  } catch (e) {
+    diag("autorisation", "échec " + e.name + " " + e.message);
+    micro.classList.remove("enregistre");
+    if (e.name === "NotAllowedError" || e.name === "SecurityError") {
+      dire("Micro bloqué dans cette fenêtre : voir le message ci-dessus.", true);
+      micBloque();
+    } else if (e.name === "NotFoundError") {
+      dire("Aucun micro détecté sur ce poste : branchez-en un, ou envoyez un fichier audio avec 📁.", true);
+    } else {
+      dire("Micro inaccessible (" + e.name + ") : il est peut-être utilisé par une autre application. Vous pouvez envoyer un fichier audio avec 📁.", true);
+    }
+    return;
+  }
+  let piste = flux.getAudioTracks()[0];
+  diag("autorisation", "ok micro=" + (piste?.label || "?") + " muet=" + piste?.muted + " etat=" + piste?.readyState);
+  if (piste && piste.muted) {
+    // Le système signale ce micro comme muet (prise vide, micro coupé) : on cherche tout de suite un micro actif.
+    const actif = await trouverMicroActif(piste.getSettings().deviceId);
+    if (actif) { flux.getTracks().forEach(t => t.stop()); flux = actif.flux; piste = flux.getAudioTracks()[0]; }
+    else {
+      flux.getTracks().forEach(t => t.stop());
+      dire("Tous les micros sont signalés muets par Windows. Vérifiez Paramètres > Système > Son > Entrée " +
+           "(micro coupé ou volume à 0), ou débranchez l'adaptateur audio inutilisé.", true);
+      return;
+    }
+  }
+  listerMicros(flux);
+  morceaux = [];
+  const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  enregistreur = new MediaRecorder(flux, type ? { mimeType: type } : undefined);
+  enregistreur.ondataavailable = e => e.data.size && morceaux.push(e.data);
+  enregistreur.onstop = transcrire;
+  enregistreur.start();
+  micro.classList.add("enregistre");
+  dire("Je vous écoute… cliquez à nouveau sur 🎤 pour terminer.");
+  minuterie = setTimeout(() => enregistreur.state === "recording" && enregistreur.stop(), (config.audio_max_s - 1) * 1000);
+  surveillerSilence(flux);
+};
+
+let niveauMax = 0;
+async function listerMicros(stream) {
+  try {
+    const actuel = stream.getAudioTracks()[0]?.getSettings().deviceId;
+    const micros = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput");
+    if (micros.length < 2) { selMicro.style.display = "none"; return; }
+    selMicro.innerHTML = "";
+    micros.forEach((d, i) => { const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || ("Micro " + (i + 1)); if (d.deviceId === actuel) o.selected = true; selMicro.appendChild(o); });
+    selMicro.style.display = "inline-block";
+  } catch {}
+}
+// Ouvre chaque autre micro et garde le premier que le système ne signale pas muet.
+async function trouverMicroActif(idMuet) {
+  let micros = [];
+  try { micros = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput"); } catch {}
+  diag("liste-micros", micros.map(d => `${d.label || "?"} [${(d.deviceId || "").slice(0, 8)}]`).join(" ; "));
+  for (const d of micros) {
+    if (!d.deviceId || d.deviceId === idMuet) continue;
+    try {
+      const f = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: d.deviceId }, channelCount: 1,
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const p = f.getAudioTracks()[0];
+      diag("essai-micro", `${p.label} muet=${p.muted}`);
+      if (p && !p.muted) {
+        ecrireStockage("dalila-micro-id", d.deviceId);
+        dire(`Micro « ${p.label} » utilisé (l'autre ne capte rien). Parlez…`);
+        return { flux: f, label: p.label };
+      }
+      f.getTracks().forEach(t => t.stop());
+    } catch (e) { diag("essai-micro", `${d.label} échec ${e.name}`); }
+  }
+  return null;
+}
+
+// Micro muet (prise jack vide, micro coupé…) : on essaie le micro suivant de la liste, une fois chacun.
+const microsEssayes = new Set();
+async function microSuivant() {
+  try {
+    const micros = (await navigator.mediaDevices.enumerateDevices())
+      .filter(d => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications");
+    const actuel = selMicro.value || lireStockage("dalila-micro-id") || "";
+    if (actuel) microsEssayes.add(actuel);
+    const autre = micros.find(d => !microsEssayes.has(d.deviceId));
+    if (!autre) return null;
+    microsEssayes.add(autre.deviceId);
+    ecrireStockage("dalila-micro-id", autre.deviceId);
+    [...selMicro.options].forEach(o => o.selected = o.value === autre.deviceId);
+    return { id: autre.deviceId, label: autre.label || "autre micro" };
+  } catch { return null; }
+}
+
+selMicro.onchange = () => { ecrireStockage("dalila-micro-id", selMicro.value); dire("Micro choisi : " + selMicro.selectedOptions[0].textContent); };
+
+function surveillerSilence(stream) {
+  // Barre de niveau en direct ; arrêt automatique après ~1,6 s de silence suivant de la parole.
+  niveauMax = 0;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser(); an.fftSize = 2048;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize); let parle = false, calmeDepuis = null; const debut = Date.now();
+    barre.style.display = "block";
+    silence = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      const rms = Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length);
+      niveauMax = Math.max(niveauMax, rms);
+      barre.firstElementChild.style.width = Math.min(100, rms * 600) + "%";
+      if (rms > 0.02) { parle = true; calmeDepuis = null; }
+      else if (parle) { calmeDepuis = calmeDepuis || Date.now(); if (Date.now() - calmeDepuis > 1600 && enregistreur.state === "recording") enregistreur.stop(); }
+      // Personne ne parle après 6 s : on arrête (micro muet, ou visiteur qui a changé d'avis).
+      if (!parle && Date.now() - debut > 6000 && enregistreur.state === "recording") enregistreur.stop();
+    }, 100);
+    silence.ctx = ctx;
+  } catch { niveauMax = 1; }  // pas de mesure possible : on laisse le serveur juger
+}
+
+// Micro bloqué (navigateur intégré d'une application, ou autorisation refusée) : message bien visible dans la conversation.
+function micBloque() {
+  if (document.getElementById("aide-micro")) return;
+  const d = document.createElement("div");
+  d.className = "msg bot"; d.id = "aide-micro"; d.style.borderColor = "var(--rec)";
+  d.innerHTML = `<b>🎤 Le micro est bloqué dans cette fenêtre.</b>
+Le navigateur intégré à l'application (ou un refus d'autorisation) empêche l'accès au micro.
+
+1. Ouvrez cette adresse dans <b>Chrome</b> ou <b>Edge</b> : <code id="adresse-demo"></code> <button type="button" class="relire" id="copier-adresse">Copier</button>
+2. Cliquez sur 🎤 et choisissez « Autoriser » quand le navigateur le demande.
+3. Si vous l'aviez refusé : icône 🔒 à gauche de l'adresse → Micro → Autoriser, puis rechargez la page.
+
+En attendant, vous pouvez écrire votre question ou envoyer un fichier audio avec 📁.`;
+  fil.appendChild(d);
+  d.querySelector("#adresse-demo").textContent = location.origin;
+  d.querySelector("#copier-adresse").onclick = async e => {
+    try { await navigator.clipboard.writeText(location.origin); e.target.textContent = "Copié"; }
+    catch { const r = document.createRange(); r.selectNodeContents(d.querySelector("#adresse-demo")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  };
+  d.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+$("fichier-btn").onclick = () => $("fichier").click();
+$("fichier").onchange = async () => {
+  const f = $("fichier").files[0]; $("fichier").value = "";
+  if (!f) return;
+  if (f.size > 8 * 1024 * 1024) { dire("Fichier trop volumineux (8 Mo au plus).", true); return; }
+  await envoyerAudio(f);
+};
+
+async function envoyerAudio(blob) {
+  micro.disabled = true; dire("Transcription…");
+  const lang = langueMicro();
+  try {
+    const r = await fetch("/voix/transcrire" + (lang ? "?lang=" + lang : ""), { method: "POST", body: blob });
+    if (r.status === 501 || r.status === 503) { reconnaissanceNavigateur(lang || "fr"); return; }
+    const j = await r.json();
+    if (!r.ok) { dire(j.detail || "Reconnaissance impossible : vous pouvez écrire votre question.", true); return; }
+    dire(`Texte reconnu (${j.langue || "?"}, ${(j.duree_ms / 1000).toFixed(1)} s)`);
+    envoyer(j.texte, true);
+  } catch (e) { dire("Reconnaissance impossible (" + e.message + ") : vous pouvez écrire votre question.", true); }
+  finally { micro.disabled = false; }
+}
+
+async function transcrire() {
+  clearTimeout(minuterie);
+  if (silence) { clearInterval(silence); try { silence.ctx.close(); } catch {} silence = null; }
+  micro.classList.remove("enregistre");
+  flux && flux.getTracks().forEach(t => t.stop());
+  barre.style.display = "none";
+  const blob = new Blob(morceaux, { type: enregistreur.mimeType || "audio/webm" });
+  morceaux = [];
+  diag("enregistrement", "niveauMax=" + niveauMax.toFixed(4) + " taille=" + blob.size + " type=" + blob.type);
+  if (niveauMax < 0.02 && niveauMax >= 0.003) {  // signal très faible sans parole nette : on tente quand même, le serveur amplifie
+    await envoyerAudio(blob); return;
+  }
+  if (niveauMax < 0.003) {  // flux muet : inutile d'envoyer
+    const suivant = await microSuivant();
+    if (suivant) {
+      dire(`Le micro utilisé ne capte aucun son. Je passe au micro « ${suivant.label} » : cliquez à nouveau sur 🎤.`, true);
+      diag("bascule-micro", suivant.label);
+      return;
+    }
+    dire("Le micro n'a capté aucun son. Vérifiez qu'il n'est pas coupé dans Windows (Paramètres > Son > Entrée), " +
+         "ou ouvrez la page dans Chrome ou Edge (le navigateur intégré peut ne pas transmettre le micro).", true);
+    return;
+  }
+  await envoyerAudio(blob);
+}
+
+function reconnaissanceNavigateur(lang) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { dire("Reconnaissance vocale indisponible pour cette langue sur ce navigateur : écrivez votre question."); return; }
+  const rec = new SR(); rec.lang = config.voix[lang] || "fr-FR"; rec.interimResults = false;
+  micro.classList.add("enregistre"); dire("Je vous écoute (reconnaissance du navigateur)…");
+  rec.onresult = e => { const t = e.results[0][0].transcript; dire("Texte reconnu (navigateur)"); envoyer(t, true); };
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { dire("Micro bloqué dans cette fenêtre.", true); micBloque(); }
+    else dire("Je n'ai pas compris (" + e.error + ") : réessayez ou écrivez votre question.", true);
+  };
+  rec.onend = () => micro.classList.remove("enregistre");
+  rec.start();
+}
+
+// Restauration de la conversation après un rafraîchissement
+derniereLangue = memoire.lang;
+memoire.bulles.forEach(b => ajouter(b.role, b.contenu, b.meta, b.lecture, true));
+$("nouvelle").onclick = () => {
+  arreterLecture();
+  try { sessionStorage.removeItem(MEMOIRE); } catch {}
+  location.reload();
+};
+EXEMPLES.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = x; b.onclick = () => envoyer(x); $("exemples").appendChild(b); });
+$("f").onsubmit = e => { e.preventDefault(); envoyer(q.value); };
+</script>
+</body>
+</html>

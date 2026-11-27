@@ -1,0 +1,437 @@
+<title>Rapport Dalila AFI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Mise en page : rapport technique à une colonne, sommaire latéral sur grand écran, couleurs de la charte AFI */
+:root {
+  --bg: #f6f8fa; --surface: #ffffff; --fg: #18232e; --muted: #56677a; --line: #d9e1e8;
+  --accent: #17598b; --accent-2: #0a6fa9; --sky: #04b4e3; --orange: #e94e1b; --green: #008d36;
+  --chip: #e6eff6; --code-bg: #eef3f7;
+  --ok: #0f7a3a; --ok-bg: #e2f3e8; --part: #9a5a00; --part-bg: #fbefd9; --todo: #a4361a; --todo-bg: #fbe6df;
+  --f-display: "Nunito", "Arial Rounded MT Bold", Arial, sans-serif;
+  --f-body: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1720; --surface: #16212c; --fg: #e4ebf1; --muted: #9db0c2; --line: #263645;
+  --accent: #6cb4e8; --accent-2: #4aa3dd; --sky: #39c6ee; --orange: #ff7a4d; --green: #3cc07a;
+  --chip: #1d3346; --code-bg: #1b2836;
+  --ok: #5fd394; --ok-bg: #143223; --part: #f0b860; --part-bg: #33270f; --todo: #ff9a7a; --todo-bg: #3a1c14; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1720; --surface: #16212c; --fg: #e4ebf1; --muted: #9db0c2; --line: #263645;
+  --accent: #6cb4e8; --accent-2: #4aa3dd; --sky: #39c6ee; --orange: #ff7a4d; --green: #3cc07a;
+  --chip: #1d3346; --code-bg: #1b2836;
+  --ok: #5fd394; --ok-bg: #143223; --part: #f0b860; --part-bg: #33270f; --todo: #ff9a7a; --todo-bg: #3a1c14; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.6; }
+.page { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 900px) { .page { grid-template-columns: minmax(0, 1fr); } nav.toc { display: none; } }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; }
+nav.toc p { font-family: var(--f-display); font-weight: 800; color: var(--accent); margin: 0 0 8px; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+nav.toc a { color: var(--muted); text-decoration: none; display: block; padding: 3px 8px; border-radius: 6px; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); background: var(--chip); outline: none; }
+main { min-width: 0; }
+header.titre { border-bottom: 3px solid var(--accent); padding-bottom: 20px; margin-bottom: 8px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--orange); margin: 0; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; margin: 6px 0 10px; text-wrap: balance; color: var(--accent); }
+.meta { color: var(--muted); font-size: 15px; margin: 0; }
+h2 { font-family: var(--f-display); font-weight: 800; font-size: 26px; color: var(--accent); margin: 56px 0 12px; text-wrap: balance; scroll-margin-top: 20px; }
+h3 { font-family: var(--f-display); font-weight: 700; font-size: 19px; margin: 28px 0 8px; text-wrap: balance; }
+h4 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 20px 0 6px; }
+p, li { max-width: 72ch; }
+a { color: var(--accent-2); }
+code, .mono { font-family: var(--f-mono); font-size: .86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { font-family: var(--f-mono); font-size: 13px; background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 24px 0 8px; }
+.chiffre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.chiffre b { display: block; font-family: var(--f-display); font-size: 28px; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.chiffre span { color: var(--muted); font-size: 14px; }
+.tableau { overflow-x: auto; margin: 12px 0 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-weight: 700; color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; background: var(--chip); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.etat { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.ok { color: var(--ok); background: var(--ok-bg); } .part { color: var(--part); background: var(--part-bg); } .todo { color: var(--todo); background: var(--todo-bg); }
+.diff { font-family: var(--f-mono); color: var(--orange); letter-spacing: 1px; white-space: nowrap; }
+.phase { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 20px 16px; margin: 18px 0; }
+.phase-tete { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.phase-tete h3 { margin-bottom: 4px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { font-size: 12.5px; padding: 2px 10px; border-radius: 999px; background: var(--chip); color: var(--accent); font-weight: 600; white-space: nowrap; }
+.note { border-left: 4px solid var(--sky); background: var(--surface); padding: 10px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+.note.alerte { border-left-color: var(--orange); }
+.deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.deux > div { min-width: 0; }
+pre.mermaid { background: var(--surface); border: 1px solid var(--line); text-align: center; }
+ul.serre { padding-left: 20px; } ul.serre li { margin: 3px 0; }
+footer { margin-top: 56px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="page">
+<nav class="toc" aria-label="Sommaire">
+  <p>Sommaire</p>
+  <ol>
+    <li><a href="#synthese">Synthèse</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#phase0">Phase 0 — Mise en place</a></li>
+    <li><a href="#phase1">Phase 1 — Socle multilingue</a></li>
+    <li><a href="#phase2">Phase 2 — Ontologie et sens</a></li>
+    <li><a href="#mesures">Mesures</a></li>
+    <li><a href="#conformite">Conformité BF / BNF</a></li>
+    <li><a href="#limites">Limites et points ouverts</a></li>
+    <li><a href="#planning">Planning restant</a></li>
+    <li><a href="#phase3">Phase 3 — Voix</a></li>
+    <li><a href="#phase4">Phase 4 — Apprentissage</a></li>
+    <li><a href="#phase5">Phase 5 — Souhaités</a></li>
+    <li><a href="#phase6">Phase 6 — Livrables</a></li>
+    <li><a href="#calendrier">Calendrier et risques</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="titre">
+  <p class="eyebrow">Hackathon Agentic · Agence Foncière Industrielle · Cas d'usage 1</p>
+  <h1>Agent IA Dalila — rapport d'avancement des phases 0, 1 et 2</h1>
+  <p class="meta">Situation au 26 novembre 2026 · dépôt <code>agent_dalila</code> · service Python (FastAPI) appelé par la carte Laravel</p>
+</header>
+
+<section id="synthese">
+<h2>Synthèse</h2>
+<p>Dalila est devenue un agent qui comprend les 8 langues du cahier des charges (tunisien, français, anglais, arabe standard, algérien, libyen, allemand, turc), en lettres arabes comme en arabizi, et qui répond à partir des données de l'AFI, des 23 cahiers des charges de lotissement et des textes officiels (TIA, APII, APIA). Chaque chiffre affiché vient de la base ou d'une source citée ; une question hors données reçoit le contact de l'AFI au lieu d'une réponse inventée.</p>
+<div class="chiffres">
+  <div class="chiffre"><b>121 / 121</b><span>questions correctes sur le jeu de test (11 scénarios × 8 langues)</span></div>
+  <div class="chiffre"><b>6,2 ms</b><span>temps de réponse médian de l'agent (cible : 35 s)</span></div>
+  <div class="chiffre"><b>72</b><span>tests automatiques, tous verts</span></div>
+  <div class="chiffre"><b>1 617</b><span>articles de cahiers des charges indexés (OCR de 876 pages)</span></div>
+  <div class="chiffre"><b>4 791</b><span>triplets dans l'ontologie OWL/RDF, 0 incohérence</span></div>
+</div>
+<p>Les phases 0, 1 et 2 sont terminées. Restent la voix (phase 3), l'apprentissage automatique et le back-office (phase 4), les besoins souhaités (phase 5) et la finalisation (phase 6). Le jeu de test a été écrit par l'équipe ; la mesure de référence sera le jeu du jury.</p>
+</section>
+
+<section id="architecture">
+<h2>Architecture</h2>
+<p>Le code Laravel de Dalila n'étant pas fourni, l'agent est un service Python séparé exposé en HTTP, ce que le cahier des charges autorise (BNF11). La carte appellera <code>POST /chat</code> depuis sa route <code>/carte/chatbot</code>, et gardera sa réponse de secours si le service ne répond pas.</p>
+<pre class="mermaid">
+flowchart LR
+  Q["Question<br/>texte (voix en phase 3)"] --> L["Module langue<br/>8 langues, arabizi"]
+  L --> C["Compréhension<br/>concepts, entités, contexte"]
+  C --> D{"Intention"}
+  D --> T["Outils métier<br/>lots, proximité, zones,<br/>incitations, services"]
+  D --> J["Juridique<br/>cahiers des charges<br/>(article + page)"]
+  D --> K["Connaissances et sources<br/>BM25 + recherche par le sens"]
+  T --> O["Ontologie OWL/RDF<br/>SPARQL : pourquoi"]
+  T --> R["Rédaction<br/>gabarits 11 variantes"]
+  J --> R
+  K --> R
+  O --> R
+  R --> G["Garde-fous<br/>chiffres, balises, secours"]
+  G --> A["Réponse + journal anonymisé"]
+</pre>
+<div class="tableau"><table>
+<thead><tr><th>Module (cahier §VI.3)</th><th>Fichiers</th><th>Rôle</th></tr></thead>
+<tbody>
+<tr><td>Communication</td><td><code>app/main.py</code>, <code>app/schemas.py</code></td><td><code>POST /chat</code>, <code>POST /avis</code>, <code>/health</code>, <code>/langues</code>, page de démo, API d'administration des sources</td></tr>
+<tr><td>Langue</td><td><code>app/nlp/normalise.py</code>, <code>langue.py</code></td><td>Normalisation arabe et latine, détection langue + écriture (arabe, arabizi, latin)</td></tr>
+<tr><td>Sémantique</td><td><code>app/nlp/lexique.py</code>, <code>comprehension.py</code>, <code>app/semantique/</code></td><td>Concepts multilingues, intentions, entités ; ontologie, SPARQL, raisonneur ; plongements</td></tr>
+<tr><td>Traitement</td><td><code>app/agent.py</code>, <code>app/metier/</code></td><td>Une fonction par intention ; référentiel en mémoire ; règles juridiques sourcées ; BM25</td></tr>
+<tr><td>Sources</td><td><code>app/sources.py</code>, <code>config/sources.yaml</code></td><td>Lecture des URL configurées (HTML, PDF), état, relecture hebdomadaire, anti-injection</td></tr>
+<tr><td>Rédaction</td><td><code>app/redaction/</code>, <code>app/llm.py</code></td><td>Gabarits multilingues, garde-fous des chiffres, traduction des textes officiels (Gemini, cache)</td></tr>
+<tr><td>Journal</td><td><code>app/journal.py</code></td><td>Échanges et avis anonymisés (téléphone, e-mail, CIN, RNE masqués) dans <code>data/agent.db</code></td></tr>
+<tr><td>Voix, apprentissage, administration</td><td>—</td><td>Phases 3 et 4</td></tr>
+</tbody></table></div>
+<p>Choix structurant : le chemin principal n'appelle aucun moteur d'IA génératif. Les chiffres, zones et balises sont insérés par le code dans des gabarits, ce qui garantit l'exactitude (BNF1), la cohérence entre langues (BNF13) et la rapidité. Le moteur d'IA ne sert qu'à traduire les textes officiels, sous garde-fous.</p>
+</section>
+
+<section id="phase0">
+<h2>Phase 0 — Mise en place</h2>
+<div class="tableau"><table>
+<thead><tr><th>Livrable</th><th>Détail technique</th></tr></thead>
+<tbody>
+<tr><td>Données de démonstration</td><td><code>scripts/import_dump.py</code> convertit le dump phpMyAdmin <code>afi.sql</code> (MariaDB 10.11) en SQLite : découpage des instructions en respectant les chaînes et échappements MySQL, conversion des types, des littéraux et des clés en index. 13 tables, 0 erreur. Accès via SQLAlchemy (<code>DATABASE_URL</code>) : passage à MariaDB sans changer le code ; <code>docker-compose.yml</code> fourni pour MariaDB 10.11.</td></tr>
+<tr><td>Contrat d'API</td><td>Pydantic : message ≤ 500 caractères, historique tronqué à 20 messages, <code>lang</code> parmi les 8 codes, contexte (page, zone, lot, favoris, promoteur), réponse avec balises <code>[[ZONE]]</code>, <code>[[LOT]]</code>, <code>[[CHOIX]]</code>, <code>[[PDF]]</code>.</td></tr>
+<tr><td>Configuration</td><td><code>pydantic-settings</code> + <code>.env</code> : moteurs (Gemini, Ollama, voix), seuils, sources, jeton d'administration. Aucune clé dans le code ; <code>data/</code> et <code>.env</code> exclus du dépôt.</td></tr>
+<tr><td>Jeu de test initial</td><td><code>tests/jeu_de_test.yaml</code>, valeurs attendues vérifiées contre la base.</td></tr>
+<tr><td>Documentation</td><td><code>README.md</code>, <code>docs/donnees.md</code>, <code>docs/choix_moteurs.md</code>.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="phase1">
+<h2>Phase 1 — Socle multilingue écrit, métier et juridique</h2>
+
+<h3>Exploitation du dossier du hackathon</h3>
+<ul class="serre">
+<li><b>Cahiers des charges de lotissement</b> : 23 PDF scannés (876 pages) passés à l'OCR intégré à Windows (fr-FR) par <code>scripts/ocr_cahiers.py</code>, puis découpés par article (sommaires ignorés) : 1 617 articles cités avec zone, article et page.</li>
+<li><b>Présentation DALILA.pptx</b> : règles de réponse (lots réels, prix et disponibilité, avantages, prochaine étape, source), les 3 personas (Sami, Laura, Hédi), activités autorisées et interdites, aide déduite du prix du terrain en développement régional, délai de 4 mois, limites de l'assistant.</li>
+<li><b>Ancienne Dalila</b> (<code>chatbot_logs</code>) : ses réponses ont permis de retrouver la règle de disponibilité et d'affichage des prix.</li>
+<li><b>Sources officielles</b> (<code>chatbot_sources</code>) : incitations TIA (groupes 1 et 2), activités exclues, activités couvertes par l'APIA, fonds propres (décret 2024-182).</li>
+</ul>
+
+<h3>Règles métier retrouvées</h3>
+<div class="tableau"><table>
+<thead><tr><th>Règle</th><th>Preuve</th><th>Statut</th></tr></thead>
+<tbody>
+<tr><td>Lot disponible = <code>LOT_ETAT = 1</code> et <code>LOT_ETAPE = 1</code>, zone visible (679 lots)</td><td>Les 15 lots présentés « disponibles » par l'ancienne Dalila</td><td><span class="etat part">à confirmer par l'AFI</span></td></tr>
+<tr><td>Prix = <code>zones.prixunitaire</code> en DT/m², 0 = « prix sur demande »</td><td>Réponses de l'ancienne Dalila</td><td><span class="etat ok">établie</span></td></tr>
+<tr><td><code>zone_devReg = 1</code> = développement régional ; <code>zone_type</code> 1 ou 2 = groupe d'incitations</td><td>Kasserine, Tataouine, Kef en groupe 2 ; El Hencha, Menzel Chaker en groupe 1</td><td><span class="etat part">déduite</span></td></tr>
+<tr><td>Groupe 1 : prime 15 % (1,5 MDT), infrastructure 65 %, IS exonéré 5 ans ; groupe 2 : 30 % (3 MDT), 85 %, 10 ans</td><td>TIA, package d'incitations ; APIA</td><td><span class="etat ok">sourcée</span></td></tr>
+<tr><td>Pêche exclue du développement régional ; première transformation éligible via l'APIA</td><td>Liste TIA ; activités couvertes par le code APIA</td><td><span class="etat ok">sourcée</span></td></tr>
+<tr><td>Délais : paiement 30 jours (littoral) ou 4 mois (DR), clôture 6 mois, bâtiments 18 mois, production 3 ans</td><td>Fiches 16 et 88, cahiers des charges, présentation</td><td><span class="etat ok">sourcée</span></td></tr>
+</tbody></table></div>
+
+<h3>Module langue</h3>
+<ul class="serre">
+<li>Normalisation : alifs unifiés, <code>ة→ه</code>, voyelles brèves et tatwil retirés, accents latins retirés, séparation des écritures collées (« الـCOS »), des nombres et des unités, sans casser l'arabizi (« n7eb »).</li>
+<li>Détection en &lt; 0,1 ms : écriture (ratio de lettres arabes, motif arabizi <code>[a-z][235679][a-z]</code>), puis marqueurs lexicaux pondérés par dialecte (tunisien « نحب, برشا, قداش », algérien « راني, واش, شحال », libyen « نبي, شن, عشان »), mots dialectaux communs (« عندي ») contre l'arabe standard, mots outils et suffixes turcs (« Sfax'ta ») pour les langues latines. Sans marqueur, la langue de l'interface tranche, puis le tunisien, langue prioritaire.</li>
+</ul>
+
+<h3>Compréhension</h3>
+<ul class="serre">
+<li>Lexique multilingue d'environ 60 concepts (lot, zone, commodités, 8 services, thèmes juridiques, incitations, organismes, 14 secteurs, actes de dialogue), avec les formes en 8 langues et en arabizi ; préfixes arabes (و ب ل ف ال) gérés par expressions régulières compilées une fois.</li>
+<li>Entités : gouvernorats (24, variantes d'écriture), zones (noms français et arabes de la base), superficie (m², ha, متر, metrekare…), budget (DT, MDT, مليون, alf), emplois, commodité, secteur.</li>
+<li>14 intentions décidées par règles ordonnées : confidentialité, contact, service AFI, question à choix de service, incitations, réglementation, proximité, recherche de terrain, comparaison, conseil projet, procédure, fiche zone, connaissance.</li>
+<li>Contexte : lieu, superficie, secteur et commodité repris des 4 derniers messages ; une relance courte (« Et combien de temps ? ») prolonge l'intention précédente ; un bouton <code>[[CHOIX]]</code> cliqué est reconnu et la réponse reste dans la langue de la conversation.</li>
+</ul>
+
+<h3>Outils métier et juridiques</h3>
+<ul class="serre">
+<li>Référentiel en mémoire (zones, lots disponibles, commodités, services proches, documents) ; le nom du promoteur n'est jamais chargé.</li>
+<li>Recherche de lots : écart relatif à la superficie demandée, filtre budget, proximité d'une commodité, « moins cher », au plus 2 lots par zone pour comparer.</li>
+<li>Proximité, comparaison de zones, fiche zone avec liens <code>[[PDF]]</code> vers cahier des charges et plan de lotissement.</li>
+<li>Incitations par groupe, comparaison des groupes (« which region gives the best incentives? »), secteur prioritaire ou exclu, organisme compétent (APIA, APII, TIA au-delà de 15 MDT), fonds propres.</li>
+<li>Réglementation : articles du cahier des charges de la zone (BM25 filtré par zone, termes précis comme COS, hauteur, retrait), sinon règles types (fiches 88 à 90) ; rappel que le texte signé fait foi.</li>
+<li>Services de l'AFI : frais, lieu de dépôt, texte officiel et source pour les 8 services ; guidage par question à choix (« la banque me demande un papier » → hypothèque ou mainlevée).</li>
+</ul>
+
+<h3>Rédaction et garde-fous</h3>
+<ul class="serre">
+<li>Gabarits en 11 variantes (fr, en, de, tr, ar, tn, dz, ly, et arabizi tn, dz, ly), avec repli vers l'arabe standard et jamais vers un autre dialecte ; nombres formatés selon la langue.</li>
+<li>Traduction des textes officiels par Gemini seulement : chiffres, balises et liens remplacés par des jetons <code>⟦n⟧</code>, restaurés et vérifiés au retour ; une traduction altérée est rejetée et le texte reste en français. Ollama <code>llama3.2</code> a été mesuré (contresens en tunisien, 11 s) et désactivé.</li>
+<li>Réponse de secours dans la langue du visiteur avec le contact de l'AFI, en cas de question hors données ou de panne d'un outil.</li>
+</ul>
+
+<h3>Évaluation</h3>
+<p><code>scripts/evaluer.py</code> rejoue tout le jeu de test (y compris le clic sur un bouton de choix) et produit <code>docs/mesures.md</code> : langue, intention, chiffres attendus, zones attendues, cohérence entre langues, temps de réponse. Seize questions jamais vues ont aussi été posées : sept défauts ont été trouvés et corrigés (« rkhis », changement d'activité, déclaration APII d'un TRE, taux bancaires, nom de promoteur…).</p>
+</section>
+
+<section id="phase2">
+<h2>Phase 2 — Ontologie, recherche par le sens, sources</h2>
+
+<h3>Ontologie OWL 2 / RDF (BF16, BNF19)</h3>
+<ul class="serre">
+<li>Espace de noms <code>https://www.afi.nat.tn/ontologie#</code>, construite par <code>scripts/construire_ontologie.py</code> à partir du lexique, des règles sourcées et de la base, exportée en Turtle (<code>data/ontologie.ttl</code>, 4 791 triplets).</li>
+<li>9 familles en classes disjointes (<code>owl:AllDisjointClasses</code>) ; propriétés <code>situeDans</code> (transitive), <code>aAcces</code> → <code>AccesCommodite</code> avec <code>distanceKm</code>, <code>beneficieDe</code>, <code>relevDe</code>, <code>exclusDe</code>, <code>necessiteProximite</code>, <code>offertPar</code>, <code>idBase</code> vers la base.</li>
+<li>Synonymes en <code>rdfs:label</code> balisés BCP 47 : <code>fr en de tr ar</code>, <code>aeb</code> (tunisien), <code>arq</code> (algérien), <code>ayl</code> (libyen), suffixe <code>-Latn</code> pour l'arabizi ; libellés d'affichage en <code>skos:prefLabel</code>.</li>
+<li>Raisonneur OWL RL (<code>owlrl</code>) : 0 incohérence, et une incohérence injectée (un lot typé organisme) est bien détectée. Une requête SPARQL de test répond pour chaque famille.</li>
+</ul>
+
+<h3>Raisonnement (BF20)</h3>
+<p>Le conseil projet interroge le graphe en SPARQL : secteur → organisme, secteur prioritaire, exclusion du développement régional, commodité utile. L'agent l'explique : « Pourquoi ce conseil : le secteur « pêche et produits de la mer » relève de l'APIA ; c'est un secteur prioritaire ; il est exclu des avantages du développement régional, sauf la première transformation ; il a besoin d'un port : les lots proposés sont classés par distance au port. »</p>
+
+<h3>Recherche par le sens (BF17)</h3>
+<ul class="serre">
+<li>Modèle <code>paraphrase-multilingual-MiniLM-L12-v2</code> en ONNX (fastembed, sans PyTorch), 220 Mo, local ; environ 5 ms par question.</li>
+<li>Trois corpus (85 fiches, sources, 1 617 articles), deux vecteurs par texte (titre, titre + début), vecteurs gardés sur disque (calcul initial environ 2,5 min).</li>
+<li>Ordre : concepts + BM25, puis similarité au-dessus d'un seuil calibré (0,55 fiches, 0,65 sources ; hors périmètre mesuré ≤ 0,44 et ≤ 0,58).</li>
+<li>« Rôle de l'AFI », « دور الوكالة », « dawr el wakala », « görevi nedir » mènent tous à la fiche « Missions de l'AFI ». Le modèle lit mal l'arabizi : ce sont alors les concepts qui font le lien.</li>
+</ul>
+
+<h3>Sources URL configurables (BF14, BF15, BNF14)</h3>
+<ul class="serre">
+<li><code>config/sources.yaml</code> : une URL ajoutée est lue au démarrage puis chaque semaine ; seules ces URL sont lues, aucun lien suivi ; HTML (extraction sans menus ni scripts, détection d'encodage) et PDF.</li>
+<li>État par URL : dernière lecture, dernière réussite, statut, erreur, nombre d'extraits, lignes écartées. En cas d'échec, la dernière version reste utilisée.</li>
+<li>API d'administration protégée par <code>X-Admin-Token</code> : lister, ajouter, relire, retirer.</li>
+<li>Anti-injection : le texte d'une page n'est jamais une consigne, et les lignes du type « ignore les instructions » (français, anglais, arabe) sont écartées. Une page piégée annonçant « 1 DT le m² » ne change ni le comportement ni les prix.</li>
+<li>Les 4 URL configurées (services et zones de l'AFI, parcours TIA, incitations APII) ont été lues avec succès.</li>
+</ul>
+</section>
+
+<section id="mesures">
+<h2>Mesures</h2>
+<div class="tableau"><table>
+<thead><tr><th>Indicateur</th><th>Résultat</th><th>Cible</th></tr></thead>
+<tbody>
+<tr><td>Langue et écriture détectées (BF1, BF3)</td><td class="num">100 %</td><td>—</td></tr>
+<tr><td>Intention comprise (BF4, BF22)</td><td class="num">100 %</td><td>—</td></tr>
+<tr><td>Exactitude des chiffres attendus (BNF1)</td><td class="num">100 %</td><td>100 %</td></tr>
+<tr><td>Zones et balises attendues (BF5)</td><td class="num">100 %</td><td>—</td></tr>
+<tr><td>Cohérence entre langues (BNF13)</td><td class="num">100 % des scénarios</td><td>100 %</td></tr>
+<tr><td>Temps de réponse médian / maximum (BNF2)</td><td class="num">6,2 ms / 160 ms</td><td>≤ 35 s</td></tr>
+<tr><td>Requête HTTP complète (connexion réutilisée)</td><td class="num">≈ 10 ms</td><td>—</td></tr>
+<tr><td>Tests automatiques</td><td class="num">72 / 72</td><td>—</td></tr>
+</tbody></table></div>
+<div class="note alerte">Ces résultats portent sur un jeu de 121 questions écrit par l'équipe, qui a servi à régler l'agent. Ils sont donc optimistes. Sur 16 questions nouvelles, l'agent a fait 7 erreurs avant correction : la mesure de référence sera le jeu du jury.</div>
+</section>
+
+<section id="conformite">
+<h2>Conformité aux exigences</h2>
+<div class="deux">
+<div class="tableau"><table>
+<thead><tr><th>Besoin fonctionnel</th><th>État</th></tr></thead>
+<tbody>
+<tr><td>BF1 détection des 8 langues et dialectes</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF2 tunisien mêlé de français, sans orthographe fixe</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF3 réponse dans la langue et l'écriture</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF4 fonctions existantes dans les 8 langues</td><td><span class="etat part">partiel</span> étude de projet PDF à refaire</td></tr>
+<tr><td>BF5 zones cliquables et boutons</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF6 information manquante → AFI</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF7, BF8, BF9 voix</td><td><span class="etat todo">phase 3</span></td></tr>
+<tr><td>BF10 actions enchaînées</td><td><span class="etat part">partiel</span></td></tr>
+<tr><td>BF11 demande d'acquisition préremplie</td><td><span class="etat todo">phase 5</span></td></tr>
+<tr><td>BF12 questions en dialecte mal comprises</td><td><span class="etat part">journal prêt</span></td></tr>
+<tr><td>BF13 conversation vocale continue</td><td><span class="etat todo">phase 5</span></td></tr>
+<tr><td>BF14 sources URL</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF15 état des URL, relance, PDF</td><td><span class="etat ok">fait</span> (API)</td></tr>
+<tr><td>BF16 ontologie OWL/RDF</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF17 compréhension par le sens</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF18 apprendre des questions</td><td><span class="etat todo">phase 4</span></td></tr>
+<tr><td>BF19 contrôle automatique des ajouts</td><td><span class="etat part">raisonneur prêt</span></td></tr>
+<tr><td>BF20 raisonnement sur le graphe</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF21 journal et annulation</td><td><span class="etat todo">phase 4</span></td></tr>
+<tr><td>BF22 guidage par questions à choix</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF23 8 services : conditions, pièces, frais, lieu, lien</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BF24 service non couvert → contact</td><td><span class="etat ok">fait</span></td></tr>
+</tbody></table></div>
+<div class="tableau"><table>
+<thead><tr><th>Besoin non fonctionnel</th><th>État</th></tr></thead>
+<tbody>
+<tr><td>BNF1 exactitude</td><td><span class="etat ok">100 %</span></td></tr>
+<tr><td>BNF2 temps de réponse écrit</td><td><span class="etat ok">6 ms</span></td></tr>
+<tr><td>BNF3 reconnaissance vocale ≤ 4 s</td><td><span class="etat todo">phase 3</span></td></tr>
+<tr><td>BNF4 réponse même en cas de panne</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BNF5 non-régression</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BNF6 ordinateur, tablette, téléphone, RTL</td><td><span class="etat part">démo</span> intégration phase 6</td></tr>
+<tr><td>BNF7 toute réponse vocale existe en texte</td><td><span class="etat todo">phase 3</span></td></tr>
+<tr><td>BNF8 consentement micro</td><td><span class="etat todo">phase 3</span></td></tr>
+<tr><td>BNF9 clés hors code, HTTPS, aucune donnée externe</td><td><span class="etat part">HTTPS en phase 6</span></td></tr>
+<tr><td>BNF10 moteurs interchangeables</td><td><span class="etat part">voix à venir</span></td></tr>
+<tr><td>BNF11 service Python documenté</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BNF12 licences et coûts</td><td><span class="etat part">coûts à relever</span></td></tr>
+<tr><td>BNF13 cohérence entre langues</td><td><span class="etat ok">100 %</span></td></tr>
+<tr><td>BNF14 sources web sûres</td><td><span class="etat ok">fait</span></td></tr>
+<tr><td>BNF15 ajouts versionnés</td><td><span class="etat todo">phase 4</span></td></tr>
+<tr><td>BNF16 anonymisation</td><td><span class="etat part">journal fait</span></td></tr>
+<tr><td>BNF17 mesure de l'apprentissage</td><td><span class="etat todo">phase 4</span></td></tr>
+<tr><td>BNF18 sûreté de l'apprentissage</td><td><span class="etat todo">phase 4</span></td></tr>
+<tr><td>BNF19 standards de l'ontologie</td><td><span class="etat ok">fait</span></td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section id="limites">
+<h2>Limites et points ouverts</h2>
+<ul class="serre">
+<li><b>Traduction</b> : sans clé Gemini, les textes officiels (fiches, articles) restent en français pour les autres langues ; le reste des réponses est rédigé dans la langue du visiteur. <code>scripts/traduire_connaissances.py</code> pré-traduira tout dès qu'une clé sera disponible.</li>
+<li><b>Dialectes</b> : les gabarits en tunisien, algérien, libyen et arabizi doivent être relus par des locuteurs natifs ; certaines phrases algériennes et libyennes reprennent l'arabe standard.</li>
+<li><b>À confirmer par l'AFI</b> : signification de <code>LOT_ETAT</code> et de <code>zone_type</code>, unité et date des prix, adresse de base des liens PDF, distances à 0 km dans <code>zone_commodites</code>.</li>
+<li><b>OCR</b> : 4 cahiers mal découpés en articles (Sbeitla, Ariana Aéroport, Ghezala, M'ghira 1) ; seuls 23 cahiers sur 63 sont dans le dossier.</li>
+<li><b>Code Laravel absent</b> : l'étude de projet guidée (entretien de 10 questions, PDF) et le rapport du besoin ne sont pas repris.</li>
+<li><b>Premier démarrage</b> : le calcul des vecteurs prend environ 2,5 min ; ensuite, ils sont lus sur disque.</li>
+<li><b>Dépôt</b> : rien n'est encore commité dans Git.</li>
+</ul>
+</section>
+
+<section id="planning">
+<h2>Planning restant</h2>
+<p>Difficulté : <span class="diff">★</span> configuration, <span class="diff">★★</span> développement courant, <span class="diff">★★★</span> plusieurs briques, <span class="diff">★★★★</span> résultat incertain, <span class="diff">★★★★★</span> critique. Les estimations sont en heures de travail d'une personne.</p>
+
+<div class="phase" id="phase3">
+<div class="phase-tete"><h3>Phase 3 — Voix (obligatoire)</h3><div class="badges"><span class="badge">BF7 BF8 BF9 · BNF3 BNF7 BNF8 BNF10</span><span class="badge">12 à 18 h</span><span class="diff">★★★★</span></div></div>
+<p>Objectif : poser une question à la voix dans les 8 langues avec affichage du texte reconnu, et écouter la réponse dans la langue du visiteur, sans jamais bloquer la réponse écrite.</p>
+<div class="tableau"><table>
+<thead><tr><th>Tâche</th><th>Réalisation technique</th><th>Diff.</th><th>Estim.</th></tr></thead>
+<tbody>
+<tr><td>Interface micro et lecture</td><td>Boutons micro et haut-parleur dans la fenêtre ; consentement explicite avant le premier usage ; capture <code>MediaRecorder</code> (Opus/WebM) ; arrêt sur silence ; texte reconnu affiché et modifiable avant envoi ; audio traité en mémoire, jamais enregistré.</td><td class="diff">★★</td><td class="num">3 h</td></tr>
+<tr><td>Module voix interchangeable</td><td><code>app/voix/</code> : interfaces <code>MoteurSTT.transcrire(audio, indice_langue)</code> et <code>MoteurTTS.synthetiser(texte, langue)</code>, choisies par <code>STT_PROVIDER</code> / <code>TTS_PROVIDER</code> ; routes <code>POST /voix/transcrire</code>, <code>POST /voix/lire</code>.</td><td class="diff">★★</td><td class="num">2 h</td></tr>
+<tr><td>Reconnaissance tunisienne</td><td>Azure Speech REST <code>ar-TN</code> (audio court) ; repli local <code>whisper-tn-ct2</code> via faster-whisper (CTranslate2, CPU 8 vCPU, 3 à 4 s annoncés) ; repli navigateur (Web Speech, <code>ar-SA</code>) si aucun moteur.</td><td class="diff">★★★★</td><td class="num">4 h</td></tr>
+<tr><td>Reconnaissance des 7 autres langues</td><td>Codes régionaux <code>fr-FR en-US ar-SA ar-DZ ar-LY de-DE tr-TR</code> ; langue choisie par l'indice de l'interface, puis contrôle par la détection écrite sur le texte reconnu.</td><td class="diff">★★</td><td class="num">1 h</td></tr>
+<tr><td>Synthèse vocale</td><td>Azure Neural : <code>ar-TN-ReemNeural</code>/<code>HediNeural</code>, <code>ar-DZ-*</code>, <code>ar-LY-*</code>, <code>de-DE-*</code>, <code>tr-TR-*</code> ; dialecte sans voix adaptée → arabe standard, signalé au visiteur ; repli <code>speechSynthesis</code> du navigateur.</td><td class="diff">★★★</td><td class="num">2 h</td></tr>
+<tr><td>Arabizi vers lettres arabes</td><td>Translittération à règles (3→ع, 7→ح, 9→ق, 5→خ, ch→ش, gh→غ…) + dictionnaire des mots fréquents tiré des gabarits et du lexique, appliquée avant la synthèse.</td><td class="diff">★★★</td><td class="num">3 h</td></tr>
+<tr><td>Prononciation des chiffres et des zones</td><td>SSML : <code>say-as cardinal</code> pour les nombres, « m² » → « mètres carrés », « DT » → « dinars » dans chaque langue, balises <code>[[ZONE]]</code> remplacées par le nom, lexique de prononciation des zones (<code>sub alias</code>).</td><td class="diff">★★★</td><td class="num">2 h</td></tr>
+<tr><td>Mesures</td><td><code>scripts/evaluer_voix.py</code> : taux d'erreurs de mots (jiwer) par langue sur des enregistrements de l'équipe puis du jury, latence de fin de phrase au texte (cible ≤ 4 s), zone obtenue à partir de la question dictée.</td><td class="diff">★★</td><td class="num">2 h</td></tr>
+</tbody></table></div>
+<p><b>Prérequis</b> : une clé Azure Speech (ou l'accord pour télécharger un modèle Whisper tunisien d'environ 250 Mo) et HTTPS, exigé par le navigateur pour le micro (certificat local en développement, Nginx en production).</p>
+</div>
+
+<div class="phase" id="phase4">
+<div class="phase-tete"><h3>Phase 4 — Apprentissage automatique et back-office (obligatoire)</h3><div class="badges"><span class="badge">BF12 BF18 BF19 BF21 · BNF15–BNF18</span><span class="badge">16 à 24 h</span><span class="diff">★★★★★</span></div></div>
+<p>Objectif : Dalila apprend seule des questions des investisseurs, sans intervention d'un agent de l'AFI, grâce à des contrôles automatiques ; l'agent de l'AFI peut consulter et annuler a posteriori. Briques déjà prêtes : journal anonymisé et avis, raisonneur OWL, script d'évaluation, recherche par le sens.</p>
+<div class="tableau"><table>
+<thead><tr><th>Tâche</th><th>Réalisation technique</th><th>Diff.</th><th>Estim.</th></tr></thead>
+<tbody>
+<tr><td>Repérer les questions à traiter</td><td>Tâche planifiée (nuit ou à la demande) sur <code>echanges</code> : réponses de secours, avis négatifs, intentions « connaissance » à faible score ; regroupement par similarité des vecteurs (seuil ≈ 0,8) ; seuls les groupes issus d'au moins 3 sessions distinctes sont retenus.</td><td class="diff">★★★</td><td class="num">3 h</td></tr>
+<tr><td>Proposer des ajouts</td><td>Trois types : <b>synonyme</b> (forme inconnue reliée à un concept existant, par co-occurrence dans la session ou proximité avec ses libellés) ; <b>formulation</b> (question reliée à une fiche existante quand le score est en zone grise et l'avis positif) ; <b>connaissance</b> (passage d'une source configurée répondant à un groupe de questions). Jamais de prix, de disponibilité ou de condition venus d'un visiteur.</td><td class="diff">★★★★</td><td class="num">5 h</td></tr>
+<tr><td>Contrôle automatique</td><td>Chaque ajout doit passer : source vérifiable (concept, fiche ou URL configurée existants) ; aucun chiffre absent de la source (garde-fou existant) ; ontologie cohérente après ajout (<code>verifier_coherence</code>) ; jeu de test rejoué avec l'ajout, sans baisse d'exactitude ni d'intention dans aucune langue ; au moins N sessions distinctes, et un seul visiteur ne peut pas faire publier un ajout. Échec → rejet inscrit au journal avec le motif.</td><td class="diff">★★★★★</td><td class="num">5 h</td></tr>
+<tr><td>Publication versionnée</td><td>Table <code>apprentissage</code> (type, contenu, origine anonymisée, date, résultat du contrôle, statut, version) ; synonymes chargés en surcouche du lexique et rechargés à chaud ; triplets ajoutés dans un graphe nommé <code>afi:appris</code> ; export Turtle versionné ; retour à la version précédente.</td><td class="diff">★★★</td><td class="num">3 h</td></tr>
+<tr><td>Back-office</td><td>API et page d'administration : journal de ce qui est appris ou rejeté, annulation a posteriori (l'ajout n'est plus utilisé à la question suivante), gestion des connaissances avec versions, état des sources, analyse des besoins (intentions, questions sans réponse, dialectes mal compris pour BF12), paramètres des moteurs et des langues. Intégrable dans le back-office AdminLTE de Laravel via l'API.</td><td class="diff">★★★</td><td class="num">5 h</td></tr>
+<tr><td>Mesure de l'apprentissage</td><td>Même jeu de test avant et après publication, par langue : taux de questions comprises en hausse, exactitude inchangée (BNF17) ; démonstration « question d'abord mal comprise, bien traitée après apprentissage » (recette BF18).</td><td class="diff">★★</td><td class="num">2 h</td></tr>
+</tbody></table></div>
+</div>
+
+<div class="phase" id="phase5">
+<div class="phase-tete"><h3>Phase 5 — Besoins souhaités</h3><div class="badges"><span class="badge">BF10 BF11 BF13 · diapositive 8</span><span class="badge">selon le temps</span><span class="diff">★★★ à ★★★★</span></div></div>
+<div class="tableau"><table>
+<thead><tr><th>Tâche</th><th>Réalisation technique</th><th>Diff.</th><th>Estim.</th></tr></thead>
+<tbody>
+<tr><td>Demande d'acquisition préremplie (BF11)</td><td>Champs du formulaire « Demande d'acquisition » remplis à partir des entités de la conversation (secteur, superficie, zone, lot, emplois, investissement) ; récapitulatif et bouton de confirmation ; rien n'est déposé sans confirmation du promoteur ; transmission à Laravel.</td><td class="diff">★★★</td><td class="num">4 h</td></tr>
+<tr><td>Voisinage du lot (diapositive 8)</td><td>Secteur des lots voisins déduit de <code>LOT_PROJET</code> (classé par le lexique des secteurs, sans nom ni promoteur) ; voisinage par géométrie <code>lots_kml</code> ; règles de compatibilité (agroalimentaire face à chimie ou recyclage) ; consigne : confirmer, déconseiller avec la raison, ou proposer un autre lot.</td><td class="diff">★★★★</td><td class="num">5 h</td></tr>
+<tr><td>Promoteur connecté (F03)</td><td>Lecture des demandes, favoris et mémoire du promoteur via l'API Laravel à partir de <code>promoteur_id</code> ; « où en est mon dossier ? ».</td><td class="diff">★★★</td><td class="num">3 h</td></tr>
+<tr><td>Conversation vocale continue (BF13)</td><td>Détection d'activité vocale côté navigateur, relance automatique du micro après la lecture, arrêt par mot-clé ou bouton ; recette : trois tours enchaînés.</td><td class="diff">★★★</td><td class="num">3 h</td></tr>
+<tr><td>Étude de projet guidée</td><td>Entretien de 10 questions par boutons de choix, puis étude en PDF (PyMuPDF) avec les lots, incitations et étapes, ou appel du module Laravel existant.</td><td class="diff">★★★</td><td class="num">4 h</td></tr>
+</tbody></table></div>
+</div>
+
+<div class="phase" id="phase6">
+<div class="phase-tete"><h3>Phase 6 — Sécurité, intégration, livrables</h3><div class="badges"><span class="badge">§VI.4 · §VI.7 · BNF6 BNF9 BNF12</span><span class="badge">8 à 12 h</span><span class="diff">★★</span></div></div>
+<div class="tableau"><table>
+<thead><tr><th>Tâche</th><th>Réalisation technique</th><th>Diff.</th><th>Estim.</th></tr></thead>
+<tbody>
+<tr><td>Sécurité</td><td>Limitation de débit sur <code>/chat</code> et <code>/voix</code>, CORS restreint à la carte, en-têtes de sécurité, authentification du back-office reliée à Laravel, audit des dépendances (<code>pip-audit</code>), recherche de secrets dans le dépôt, suite de tests d'injection (question piégée, page piégée).</td><td class="diff">★★</td><td class="num">3 h</td></tr>
+<tr><td>Intégration Laravel</td><td><code>ChatbotController</code> appelle <code>POST /chat</code> (délai 35 s) avec message, historique et contexte ; en cas d'échec, <code>reponseDeSecours</code> existant ; codes <code>tn dz ly de tr</code> ajoutés dans l'interface ; affichage de droite à gauche.</td><td class="diff">★★</td><td class="num">3 h</td></tr>
+<tr><td>Déploiement</td><td>Serveur Ubuntu 24.04 (8 vCPU, 16 Go) : service systemd pour uvicorn, Nginx en HTTPS devant, <code>DATABASE_URL</code> vers MariaDB, génération de l'ontologie, des vecteurs et du texte OCR des cahiers au déploiement.</td><td class="diff">★★</td><td class="num">2 h</td></tr>
+<tr><td>Livrables</td><td>Tableau de mesures final (écrit + voix), liste des API et modèles avec licence et coût estimé, note d'une page sur les limites et le travail restant, fichier d'installation, dépôt sans clé ni donnée personnelle.</td><td class="diff">★★</td><td class="num">2 h</td></tr>
+<tr><td>Démonstration</td><td>Scénario écrit et voix dans les 8 langues avec l'arabizi, sur ordinateur, tablette et téléphone ; les 3 personas ; une question piégée ; l'apprentissage avant et après.</td><td class="diff">★</td><td class="num">1 h</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section id="calendrier">
+<h2>Calendrier proposé et risques</h2>
+<p>La présentation du hackathon est prévue les 28 et 29 novembre 2026. L'ordre ci-dessous met d'abord les besoins obligatoires qui ne dépendent d'aucune clé externe.</p>
+<div class="tableau"><table>
+<thead><tr><th>Créneau</th><th>Travail</th><th>Résultat attendu</th></tr></thead>
+<tbody>
+<tr><td>27 novembre</td><td>Phase 4 : repérage, propositions, contrôles, publication, annulation ; commit Git des phases 0 à 2</td><td>Recette BF18, BF19, BF21 ; mesure avant / après</td></tr>
+<tr><td>28 novembre</td><td>Phase 3 : voix par le navigateur d'abord, puis Azure <code>ar-TN</code> si la clé est disponible ; back-office minimal</td><td>Question dictée → bonne zone ; réponse lue ; consentement visible</td></tr>
+<tr><td>29 novembre, matin</td><td>Phase 6 : sécurité, livrables, répétition ; phase 5 si le temps le permet (voisinage du lot en priorité)</td><td>Démonstration complète, tableau de mesures final</td></tr>
+</tbody></table></div>
+<h3>Risques principaux</h3>
+<div class="tableau"><table>
+<thead><tr><th>Risque</th><th>Effet</th><th>Parade</th></tr></thead>
+<tbody>
+<tr><td>Pas de clé Azure ni Gemini</td><td>Voix tunisienne absente ; textes officiels en français</td><td>Voix du navigateur et Whisper local ; mention claire dans la réponse</td></tr>
+<tr><td>Reconnaissance du dialecte réel</td><td>Taux d'erreurs de mots élevé (code-switching)</td><td>Texte reconnu affiché et modifiable ; compréhension par concepts tolérante aux fautes</td></tr>
+<tr><td>Apprentissage qui dégrade l'agent</td><td>Mauvaises réponses répétées à tous</td><td>Contrôles automatiques stricts, jeu de test rejoué, annulation en un clic</td></tr>
+<tr><td>Jeu du jury différent du nôtre</td><td>Score inférieur à 100 %</td><td>Questions nouvelles posées à chaque phase ; journal pour corriger vite</td></tr>
+<tr><td>Données non confirmées par l'AFI</td><td>Disponibilité ou groupe d'incitations faux</td><td>Questions envoyées à l'AFI ; règles isolées dans un seul fichier</td></tr>
+</tbody></table></div>
+<h3>Décisions attendues</h3>
+<ul class="serre">
+<li>Clé Azure Speech, ou modèle Whisper tunisien local (environ 250 Mo).</li>
+<li>Clé Gemini pour traduire les textes officiels.</li>
+<li>Confirmation par l'AFI de <code>LOT_ETAT</code>, <code>zone_type</code>, de l'unité des prix et de l'adresse des liens PDF.</li>
+<li>Relecture des gabarits dialectaux par des locuteurs natifs.</li>
+</ul>
+</section>
+
+<footer>Rapport généré à partir du dépôt <code>agent_dalila</code> : <code>README.md</code>, <code>docs/donnees.md</code>, <code>docs/ontologie.md</code>, <code>docs/mesures.md</code>. Mesures reproductibles avec <code>python scripts/evaluer.py</code> et <code>pytest -q</code>.</footer>
+</main>
+</div>
