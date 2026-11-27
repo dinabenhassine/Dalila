@@ -124,4 +124,4 @@ tests/                  jeu de test 8 langues et tests automatiques
 ### Limites connues de la phase 1
 - Sans clé Gemini, les **textes officiels** (fiches de services, articles des cahiers) restent en français, précédés d'une mention dans la langue du visiteur ; tout le reste (lots, prix, incitations, délais, questions guidées) est rédigé dans la langue du visiteur. Ollama `llama3.2` a été mesuré : contresens en tunisien, 11 s → désactivé pour la traduction.
 - Les gabarits en tunisien, algérien, libyen et arabizi doivent être relus par des locuteurs natifs ; quelques phrases algériennes et libyennes reprennent l'arabe standard ou le tunisien en arabizi.
-- Le jeu de test a été écrit par l'équipe ; la mesure de référence sera le jeu du jury.
+
