@@ -51,7 +51,7 @@ class ChatRequest(BaseModel):
         return v[-get_settings().history_max_messages :]
 
 
-Source = Literal["base", "connaissance", "source", "lots", "zone", "proximite", "service", "llm", "secours"]
+Source = Literal["base", "connaissance", "source", "lots", "zone", "proximite", "service", "llm", "secours", "commande", "guard"]
 
 
 class ChatResponse(BaseModel):

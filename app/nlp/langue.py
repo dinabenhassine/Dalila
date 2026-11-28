@@ -31,7 +31,7 @@ PAN_DIALECTE = {"عندي", "عندك", "عندنا", "ماعنديش", "باش"
 POIDS_AR = {"tn": 1.0, "dz": 1.0, "ly": 1.0, "ar": 0.4}
 
 MARQUEURS_ARABIZI: dict[str, set[str]] = {
-    "tn": {"n7eb", "nheb", "n7ebb", "n7abb", "barcha", "barsha", "chnowa", "chnoua", "chnia", "chnya", "9addech", "9adech",
+    "tn": {"nhb", "ardh", "salem", "slm", "mestir", "3aslema", "3asslema", "aslema", "fhemtech", "mafhemtech", "fhemtch", "fhemt", "3awedli", "fasarli", "fassarli", "wadhahli", "lakhasli", "n7eb", "nheb", "n7ebb", "n7abb", "barcha", "barsha", "chnowa", "chnoua", "chnia", "chnya", "9addech", "9adech",
            "bkadech", "tawa", "taw", "mte3", "mte3i", "mta3", "mta3i", "bech", "kifech", "kifeh", "yesser", "fama", "famma",
            "3lech", "mouch", "moch", "zeda", "5atr", "khatr", "aslema", "tnajem", "tnajmou", "nejem", "nnajem", "ta3tiwni",
            "chhedet", "tetkallef", "wadh3iya", "bel", "lel", "3al", "khaddema", "khedma", "nitassel", "a9reb", "chkoun", "enti",
@@ -45,16 +45,17 @@ MARQUEURS_ARABIZI: dict[str, set[str]] = {
 }
 
 STOPWORDS: dict[str, set[str]] = {
-    "fr": {"le", "la", "les", "de", "des", "du", "un", "une", "et", "est", "je", "j", "pour", "dans", "sur", "avec", "quel",
+    "fr": {"bjr", "bsr", "slt", "coucou", "cc", "le", "la", "les", "de", "des", "du", "un", "une", "et", "est", "je", "j", "pour", "dans", "sur", "avec", "quel",
            "quelle", "quels", "quelles", "comment", "combien", "vous", "mon", "ma", "mes", "qui", "que", "pas", "au", "aux",
            "a", "cherche", "ai", "plus", "proche", "pouvez", "me", "moi", "faut", "il", "zone", "terrain", "prix", "coute"},
-    "en": {"the", "a", "an", "of", "to", "in", "for", "is", "are", "i", "m", "my", "what", "which", "how", "can", "you",
+    "en": {"hello", "hi", "hey", "thanks", "thank", "please", "morning", "evening", "good",
+           "the", "a", "an", "of", "to", "in", "for", "is", "are", "i", "m", "my", "what", "which", "how", "can", "you",
            "do", "does", "with", "near", "and", "looking", "have", "much", "closest", "me", "issue", "it", "need", "want"},
     "de": {"der", "die", "das", "ein", "eine", "einen", "ich", "ist", "und", "fur", "mit", "nach", "wie", "welche",
            "welcher", "kann", "von", "zu", "im", "am", "mein", "meine", "meinen", "suche", "habe", "viel", "kostet",
            "liegt", "einem", "uber", "sie", "konnen", "mir", "gibt", "es", "sind", "des", "dem", "den", "bei", "nahe",
            "hallo", "danke", "grundstuck", "grundstucke", "freie", "mochte", "gibt es", "welches", "wo", "bitte", "auch"},
-    "tr": {"bir", "ve", "icin", "mi", "mu", "ne", "nasil", "bu", "ile", "cok", "en", "hangi", "var", "misiniz", "ariyorum",
+    "tr": {"gunaydin", "selamlar", "aksamlar", "bir", "ve", "icin", "mi", "mu", "ne", "nasil", "bu", "ile", "cok", "en", "hangi", "var", "misiniz", "ariyorum",
            "kadar", "benden", "istiyor", "gecebilirim", "yakin", "projem", "verebilir", "arsasi", "ta", "te", "da", "de",
            "nedir", "nerede", "kac", "yok", "merhaba", "selam", "tesekkur", "tesekkurler", "ederim", "sagol",
            "hangileri", "nelerdir", "gerekiyor", "istiyorum", "lazim", "bulabilir", "miyim", "satilik", "arazi", "fiyati", "fiyat", "bolgesi", "bolgesinde", "bolgede", "arsa", "sanayi",
@@ -154,8 +155,11 @@ def votes_par_famille(tokens: list[str], texte: str = "") -> dict[str, int]:
     connus = set().union(*STOPWORDS.values()) | _LATIN_SURS
     v = {"arabe": 0, "arabizi": 0, "latin": 0}
     inconnus = 0
-    for t in tokens:
+    for i, t in enumerate(tokens):
         if t in neutres or t.replace(".", "").isdigit() or len(t) < 2:
+            continue
+        if t == "ma" and i + 1 < len(tokens) and tokens[i + 1].endswith("ch") and _est_arabizi(tokens[i + 1]):
+            v["arabizi"] += 1  # négation tunisienne « ma …ch » (« ma fhemtech »), pas le « ma » français
             continue
         if AR_LETTERS.search(t):
             v["arabe"] += 1
@@ -201,6 +205,6 @@ def detecter(texte: str, indice: str | None = None) -> Detection:
     arabizi_tokens = [t for t in tokens if _ARABIZI_TOKEN.search(t)]
     marqueurs_forts = sum(1 for t in tokens if t not in _MARQUEURS_FAIBLES and any(t in v for v in MARQUEURS_ARABIZI.values()))
     stop_fr_en = sum(1 for t in tokens if t in STOPWORDS["fr"] | STOPWORDS["en"])
-    if arabizi_tokens or (marqueurs_forts and stop_fr_en < len(tokens) / 2):
+    if arabizi_tokens or (marqueurs_forts and (stop_fr_en < len(tokens) / 2 or (votes["arabizi"] and not votes["latin"]))):
         return _arabizi(tokens, indice)
     return _latin(texte, tokens, indice)

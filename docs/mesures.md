@@ -10,7 +10,7 @@ Jeu de test : `tests/jeu_de_test.yaml` — 121 questions, 11 scénarios, 8 langu
 | Zones / balises attendues (BF5) | 100.0 % | — |
 | Cohérence entre langues (BNF13) | 100 % des scénarios | 100 % |
 | Questions entièrement correctes | 100.0 % | — |
-| Temps de réponse médian / max (BNF2) | 4.2 ms / 118.7 ms | ≤ 35 s |
+| Temps de réponse médian / max (BNF2) | 4.6 ms / 1401.5 ms | ≤ 35 s |
 
 ## Par langue
 

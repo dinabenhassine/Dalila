@@ -305,12 +305,51 @@ def _pourquoi(a: Analyse, v: str, conseil) -> str | None:
     return t("pourquoi", v, chaine=" ; ".join(parts))
 
 
+def _raison_reco(cle: str, val: dict, v: str) -> str:
+    if cle == "reco_proche":
+        return f"{t('c_' + val['commodite'], v)} {t('a_km', v, km=nombre(val['km'], v))}"
+    if cle == "reco_voisins":
+        return t(cle, v, secteurs=", ".join(nom_secteur(x, v) for x in val["secteurs"][:3]))
+    if cle == "reco_surface":
+        return t(cle, v, surface=nombre(val["surface"], v))
+    return t(cle, v, **val)
+
+
+def _bloc_recommandation(a: Analyse, v: str, commodite: str | None, limite: int = 4) -> tuple[str | None, list]:
+    """Lots classés par facteurs (besoins de l'activité, voisinage, zone DR, prix, superficie) — données AFI seules."""
+    from app.metier.recommandation import recommander
+    recos = recommander(a.secteur, a.gouvernorats, a.zones, int(a.surface_m2) if a.surface_m2 else None,
+                        a.budget_dt, commodite, limite)
+    if not recos:
+        return None, []
+    secteur = (a.secteur or "").split("/")[-1]
+    bloc = [t("reco_entete", v, secteur=nom_secteur(secteur, v)) if secteur else t("reco_entete_libre", v)]
+    for r in recos:
+        pourquoi = " ; ".join(_raison_reco(c, val, v) for c, val in r.raisons)
+        bloc.append(f"- [[LOT:{r.lot.id}:Lot {r.lot.numero}]] — {nombre(r.lot.surface, v)} m² — {_zone_tag(r.zone)} "
+                    f"({_gouv(r.zone, v)}) — {_prix(r.zone, v)} — {t('reco_note', v, n=r.note)}"
+                    + (f"\n  {t('reco_pourquoi', v)} : {pourquoi}" if pourquoi else ""))
+    return "\n".join(bloc), recos
+
+
 def qualification_projet(a: Analyse, v: str) -> Reponse:
     lignes = [t("projet_intro", v)]
     from app.semantique.raisonnement import conseil_secteur
     conseil = conseil_secteur(a.secteur) if a.secteur else None
     commodite = a.commodite or (conseil.commodites[0] if conseil and conseil.commodites else None)
-    if a.gouvernorats or a.zones or a.surface_m2 or commodite:
+    if a.secteur:
+        # Recommandation par facteurs, même sans région ni superficie : « proposez-moi un lot » a toujours une réponse.
+        bloc, recos = _bloc_recommandation(a, v, a.commodite)
+        lignes.append(bloc or t("reco_aucun", v))
+        dr = []
+        for z in {r.zone.id: r.zone for r in recos}.values():
+            inc = outils.incitations_zone(z)
+            if inc:
+                dr.append(f"- {_zone_tag(z)} — {t('zone_dr', v, g=z.groupe)} : " + t(
+                    "prime_courte", v, p=inc["prime_investissement_pct"], pl=nombre(inc["prime_plafond_mdt"], v)))
+        if dr:
+            lignes.append("\n".join(dr))
+    elif a.gouvernorats or a.zones or a.surface_m2 or commodite:
         res, _ = outils.rechercher_lots(a.gouvernorats, a.zones, a.surface_m2, a.budget_dt, commodite, limite=4)
         if res:
             critere = ", ".join(x for x in (t("environ_m2", v, surface=nombre(a.surface_m2, v)) if a.surface_m2 else "",
@@ -615,14 +654,20 @@ def _boutons_etude(v: str) -> dict[str, str]:
     return {normalise(t(k, v)): k for k in cles} | {normalise(txt): k for k in cles for txt in M[k].values()}
 
 
+_HORS_ETUDE = {"confidentialite", "refus_securite", "service_non_couvert", "marches_publics", "suivi_dossier", "favoris", "voisinage",
+               "demande_acquisition", "procedure_acquisition", "incitations", "reglementation", "service_afi", "contact"}
+
+
 def dans_etude(a: Analyse) -> bool:
     """Le message répond-il à la question de l'étude en cours ? (sinon : question normale, l'étude reste en pause)"""
-    if a.intention == "confidentialite":
+    if a.intention in _HORS_ETUDE:
         return False
     if normalise(a.texte) in _boutons_etude("fr"):
         return True
-    return a.intention in ("secours", "hors_perimetre", "qualification_projet", "recherche_terrain", "peu_importe",
-                           "merci", "salutation", "etude_projet") or len(a.texte.split()) <= 6
+    if len(a.texte.split()) > 6:  # une vraie phrase : seulement si elle n'est comprise comme rien d'autre
+        return a.intention in ("secours", "hors_perimetre", "etude_projet") or (
+            a.intention in ("qualification_projet", "recherche_terrain") and bool(a.secteur or a.surface_m2 or a.emplois))
+    return True
 
 
 def _valeur_etude(cle: str, val, v: str) -> str | None:
@@ -707,6 +752,8 @@ def etude_projet(a: Analyse, v: str) -> Reponse:
     e = etude.en_cours(sid)
     btn = _boutons_etude(v)
     cle_btn = btn.get(normalise(a.texte))
+    if e is not None and "Acte/etude" in a.concepts and not cle_btn:
+        e = None  # « je veux faire une étude » pendant une étude : on recommence depuis le début
     if e is None:
         ctx = getattr(a, "contexte", None)
         e = etude.commencer(sid, v, promoteur_id=ctx.promoteur_id if ctx else None)
@@ -847,7 +894,9 @@ HANDLERS = {
     "fiche_zone": fiche_zone, "connaissance": connaissance, "hors_perimetre": hors_perimetre,
     "voisinage": voisinage, "demande_acquisition": demande_acquisition, "demande_confirmer": demande_confirmer,
     "etude_projet": etude_projet, "suivi_dossier": suivi_dossier, "favoris": favoris, "reprendre_projet": reprendre_projet,
-    "service_non_couvert": lambda a, v: Reponse("", "secours"),  # BF24 : texte et contact dans reponse_secours
+    "service_non_couvert": lambda a, v: Reponse("", "secours"),
+    "marches_publics": lambda a, v: Reponse(t("marches_publics", v), "base"),
+    "refus_securite": lambda a, v: Reponse(t("refus_securite", v), "base"),  # BF24 : texte et contact dans reponse_secours
 }
 
 

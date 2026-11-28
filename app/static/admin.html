@@ -189,7 +189,7 @@ async function afficher() {
         <h3>Langues actives</h3><p class="muted">${esc(d.langues_actives)}</p>
         ${p.langues.map(l => `<label><input type="checkbox" class="p-lang" value="${l}" ${v.langues_actives.includes(l) ? "checked" : ""}> ${l}</label>`).join(" ")}
         <h3>Moteurs de voix</h3><p>Reconnaissance : ${choix("stt_provider", ["whisper", "azure", "navigateur"])} <span class="muted">${esc(d.stt_provider)}</span></p>
-        <p>Lecture : ${choix("tts_provider", ["piper", "azure", "navigateur"])} <span class="muted">${esc(d.tts_provider)}</span></p>
+        <p>Lecture : ${choix("tts_provider", ["edge", "piper", "azure", "navigateur"])} <span class="muted">${esc(d.tts_provider)}</span></p>
         <h3>Intelligence</h3>
         <p><label><input type="checkbox" id="p-comprehension_llm" ${v.comprehension_llm ? "checked" : ""}> ${esc(d.comprehension_llm)}</label></p>
         <p><label><input type="checkbox" id="p-apprentissage_auto" ${v.apprentissage_auto ? "checked" : ""}> ${esc(d.apprentissage_auto)}</label></p>

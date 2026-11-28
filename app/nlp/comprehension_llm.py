@@ -80,7 +80,7 @@ _verrou = threading.Lock()
 
 def disponible() -> bool:
     s = get_settings()
-    return bool(getattr(s, "comprehension_llm", True)) and llm.disponible() and s.llm_provider == "gemini"
+    return bool(getattr(s, "comprehension_llm", True)) and llm.disponible()
 
 
 def _prompt(texte: str, historique: list[dict] | None) -> str:
@@ -102,25 +102,11 @@ def _prompt(texte: str, historique: list[dict] | None) -> str:
 
 
 def _appeler(prompt: str, budget_s: float) -> str | None:
-    """Un essai par modèle, deux modèles au plus, sans attente : le visiteur ne patiente pas pour un quota."""
-    fin = time.monotonic() + budget_s
-    for modele in [m for m in llm._liste_modeles() if m not in llm._epuises][:2]:
-        reste = fin - time.monotonic()
-        if reste < 1:
-            break
-        try:
-            r = llm._appel_gemini(modele, prompt, reste)
-        except httpx.HTTPError as exc:
-            log.info("Compréhension Gemini (%s) sans réponse : %s", modele, type(exc).__name__)
-            continue
-        if r.status_code == 200:
-            try:
-                parts = r.json()["candidates"][0]["content"]["parts"]
-                return "".join(p.get("text", "") for p in parts)
-            except (KeyError, IndexError, ValueError):
-                continue
-        log.info("Compréhension Gemini (%s) : HTTP %s", modele, r.status_code)
-    return None
+    """Gemini (deux modèles au plus, sans attente de quota) puis Groq : le visiteur ne patiente pas pour un quota."""
+    texte, fournisseur = llm.generer_texte(prompt, budget_s, json_mode=True)
+    if texte:
+        log.info("Compréhension par %s", fournisseur)
+    return texte
 
 
 def _json(sortie: str) -> dict | None:

@@ -74,6 +74,26 @@ def chat(req: ChatRequest) -> ChatResponse:
     return traiter(req)
 
 
+# Carte interactive React (frontend repris de dalila-afi-master, déjà compilé : aucun Node.js nécessaire) — /app
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from app import api_carte  # noqa: E402
+
+app.include_router(api_carte.router)
+_CARTE = Path(__file__).parent / "static" / "carte"
+if (_CARTE / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=_CARTE / "assets"), name="carte-assets")
+
+
+@app.get("/app", include_in_schema=False)
+@app.get("/app/{reste:path}", include_in_schema=False)
+def page_carte(reste: str = "") -> FileResponse:
+    """Interface carte + chat + voix (React). Les données et les réponses viennent du backend Dalila."""
+    if not (_CARTE / "index.html").exists():
+        raise HTTPException(404, "Interface carte non installée")
+    return FileResponse(_CARTE / "index.html", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/", include_in_schema=False)
 def page_demo() -> FileResponse:
     """Page de démonstration (la vraie interface reste la fenêtre de Dalila sur la carte Laravel)."""
@@ -399,10 +419,18 @@ async def voix_transcrire(request: Request, lang: str | None = None) -> dict:
 @app.post("/voix/lire")
 async def voix_lire(corps: dict) -> Response:
     """Audio de la lecture (Azure MP3 ou Piper WAV) ; 204 si aucun moteur serveur : la page lit avec le navigateur."""
-    from app.voix import azure, tts_piper
+    from app.voix import azure, edge, tts_piper
     from app.voix.lecture import moteur_lecture
     texte, lang = (corps.get("texte") or "")[:3000], corps.get("lang") or "fr"
     moteur = moteur_lecture(lang) if texte else "navigateur"
+    if moteur == "edge":
+        try:
+            return Response(await run_in_threadpool(edge.synthetiser, texte, lang), media_type="audio/mpeg",
+                            headers={"X-TTS-Voice": edge.VOIX.get(lang, "")})
+        except Exception:  # hors ligne ou service refusé : la voix du navigateur lit la réponse
+            # (pas de repli Piper dans le même processus : sur certains PC Windows, Piper plante et ferme le serveur)
+            logging.getLogger("dalila.voix").info("edge-tts indisponible : lecture par le navigateur")
+            moteur = "navigateur"
     try:
         if moteur == "azure":
             return Response(await run_in_threadpool(azure.synthetiser, texte, lang), media_type="audio/mpeg")

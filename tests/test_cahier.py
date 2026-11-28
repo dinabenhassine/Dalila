@@ -129,3 +129,46 @@ def test_uc16_parametres_et_droits(base_isolee):
     assert r.lang == "fr"                                                  # allemand désactivé : réponse en français
     c.post("/admin/parametres", headers=H, json={"langues_actives": ["tn", "fr", "en", "ar", "dz", "ly", "de", "tr"]})
     assert dire("Ich suche ein Grundstück in Bizerte").lang == "de"
+
+
+# Recommandation par facteurs (« j'ai un projet agroalimentaire, proposez-moi un lot »)
+def test_recommandation_par_facteurs():
+    from app.metier import voisinage as vz
+    from app.metier.recommandation import recommander
+    recos = recommander("agroalimentaire", [], [], None, None)
+    assert len(recos) == 4 and len({r.zone.id for r in recos}) == 4
+    assert recos[0].note >= recos[-1].note and all(r.raisons for r in recos)
+    for r in recos:   # aucun lot recommandé n'a de voisin incompatible
+        lc = vz.lot(r.lot.id)
+        assert not any(vz.incompatibles("agroalimentaire", v.secteur) for v in vz.voisins(lc))
+    peche = recommander("peche", [], [], None, None)
+    assert all((r.zone.commodites.get("port", ("", 999))[1] or 0) <= 50 for r in peche)
+    r = dire("j'ai un projet d'agroalimentaire propose moi un lot")
+    assert r.intention == "qualification_projet" and r.message.count("[[LOT:") >= 4 and "/100" in r.message
+
+
+@pytest.mark.parametrize("question", ["où trouver les appels d'offres de l'AFI ?", "how can I bid on AFI tenders?",
+                                      "طلبات العروض متاع الوكالة وين نلقاها"])
+def test_marches_publics_tuneps(question):
+    r = dire(question)
+    assert r.intention == "marches_publics" and "tuneps.tn" in r.message
+
+
+@pytest.mark.parametrize("texte,surface,gouv", [("je cherche deux mille mètres carrés à Sfax", 2000, 20),
+                                                ("نحب أرض ألفين متر في جابس", 2000, 7),
+                                                ("zouz alef metre fi sousse", 2000, 21),
+                                                ("I need two thousand five hundred square meters", 2500, None)])
+def test_nombres_parles_et_villes(texte, surface, gouv):
+    from app.nlp.comprehension import extraire
+    x = extraire(texte)
+    assert x.get("surface_m2") == surface and (gouv is None or gouv in x["gouvernorats"])
+
+
+@pytest.mark.parametrize("question,intention,gouv", [
+    ("halo", "salutation", None), ("gunaydin", "salutation", None), ("bjr", "salutation", None),
+    ("ich mochte ein los in bizert kaufen", "recherche_terrain", 6), ("ich möchte ein Los in süß kaufen", "recherche_terrain", 21),
+    ("nhb nechri lot", "recherche_terrain", None), ("nhb ardh fy mestir", "recherche_terrain", 16)])
+def test_fautes_et_formes_courtes(question, intention, gouv):
+    from app.nlp.comprehension import analyser
+    a = analyser(question, [], None)
+    assert a.intention == intention and (gouv is None or gouv in a.gouvernorats)

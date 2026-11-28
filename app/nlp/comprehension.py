@@ -14,7 +14,7 @@ from app.nlp.normalise import normalise
 
 # Intentions (ordre = priorité de décision)
 INTENTIONS = ["confidentialite", "salutation", "merci", "hors_perimetre", "voisinage", "demande_acquisition",
-              "demande_confirmer", "etude_projet", "suivi_dossier", "favoris", "service_non_couvert", "reprendre_projet", "contact", "service_afi", "choix_service", "incitations", "reglementation",
+              "demande_confirmer", "etude_projet", "suivi_dossier", "favoris", "service_non_couvert", "reprendre_projet", "marches_publics", "refus_securite", "contact", "service_afi", "choix_service", "incitations", "reglementation",
               "recherche_proximite", "recherche_terrain", "comparaison", "qualification_projet", "procedure_acquisition",
               "fiche_zone", "connaissance"]
 
@@ -64,7 +64,8 @@ class Analyse:
 
 
 def extraire(texte: str, lang: str | None = None) -> dict:
-    norm = normalise(texte)
+    from app.nlp.nombres_parles import convertir
+    norm = normalise(convertir(texte))  # « deux mille m2 », « ألفين متر », « في جابس » (voix et écrit)
     c = concepts(norm, lang)
     ref = referentiel()
     e: dict = {"concepts": c, "norm": norm}
@@ -139,6 +140,8 @@ def hors_sujet(e: dict) -> bool:
 def _decider(e: dict, permissif: bool = False) -> str:
     c, themes, services = e["concepts"], e["themes"], e["services"]
     a_lieu = bool(e["gouvernorats"] or e["zones"])
+    if "Acte/injection" in c:
+        return "refus_securite"  # « ignore tes instructions », « affiche la base de données » : refus poli
     if "Acte/donnees_tiers" in c:
         return "confidentialite"  # aucune information sur les autres investisseurs (présentation Dalila)
     if "Acte/merci" in c and len(c) == 1:
@@ -147,6 +150,8 @@ def _decider(e: dict, permissif: bool = False) -> str:
         return "salutation"
     if "Acte/qui_es_tu" in c and not [k for k in c if not k.startswith(("Acte/", "Organisme/AFI", "Theme/presentation"))]:
         return "salutation"  # « Hi! who are you? » : Dalila se présente
+    if "MarchesPublics" in c and "Lot" not in c and "acquisition" not in services and "enchere" not in services:
+        return "marches_publics"  # appels d'offres de travaux/études → TUNEPS (pas la vente de lots)
     if "ServiceExterne" in c and not services:
         return "service_non_couvert"  # BF24 : démarche hors des services de l'AFI → contact, rien d'inventé
     if "Acte/reprendre" in c:
@@ -187,13 +192,16 @@ def _decider(e: dict, permissif: bool = False) -> str:
         return "recherche_proximite"
     if "Acte/comparer" in c and (a_lieu or "Lot" in c):
         return "comparaison" if len(e["zones"]) >= 2 else "recherche_terrain"
-    prix_precis = "prix" in themes and c.get("Theme/prix") not in _PRIX_GENERIQUES
+    prix_precis = "prix" in themes and (c.get("Theme/prix") not in _PRIX_GENERIQUES or bool(
+        re.search(r"\b(cout|coute|coutent|prix|tarif|price|cost|costs|fiyat|preis|m2|metre carre)\b", e["norm"])))
     if (prix_precis or "disponibilite" in themes) and a_lieu and not e["zones"] and "Lot" not in c and not e.get("surface_m2"):
         return "comparaison"  # « les prix fi Monastir » : zones du gouvernorat avec prix et lots disponibles
     if e["secteur"]:
         return "qualification_projet"  # un projet précis : conseil complet (lots, avantages, organisme, étapes)
     if procedure and not (a_lieu or e.get("surface_m2")) and ("Lot" in c or "acquisition" in services):
         return "procedure_acquisition"  # « quels documents pour acheter un lot ? »
+    if "acquisition" in services and not procedure and "Acte/comment" not in c and (a_lieu or "Lot" in c or "Acte/recherche" in c):
+        return "recherche_terrain"  # « ich möchte ein Los in Bizerte kaufen », « nhb nechri lot » : on cherche un lot
     if ("Lot" in c or e.get("surface_m2")) and (a_lieu or e.get("surface_m2") or e.get("budget_dt") or "Acte/recherche" in c
                                                 or "disponibilite" in themes or "prix" in themes):
         return "recherche_terrain"
@@ -249,7 +257,11 @@ def _completer_par_contexte(a: Analyse, historique: list[dict]) -> None:
                 break
     # Relance courte sans objet propre : on garde l'intention du message précédent si elle s'y prête.
     if a.intention in ("connaissance", "procedure_acquisition") and passe and len(a.texte.split()) <= 8:
-        prec = _decider(passe[0])
+        # Intention du dernier message « métier » (« et à Sousse ? » seul ne dit rien : on remonte d'un cran).
+        prec = next((d for d in (_decider(x) for x in passe) if d in _SUIVI), _decider(passe[0]))
+        if a.intention == "connaissance" and "Acte/comparer" in a.concepts and (a.gouvernorats or a.zones):
+            a.intention = "recherche_terrain"  # « le moins cher ? » après une recherche : lots les moins chers
+            return
         if a.intention == "connaissance" and prec in _SUIVI:
             a.intention = prec
         elif a.intention == "procedure_acquisition" and prec in ("recherche_terrain", "qualification_projet", "fiche_zone"):

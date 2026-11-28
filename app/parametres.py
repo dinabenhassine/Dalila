@@ -17,7 +17,8 @@ _verrou = threading.Lock()
 MODIFIABLES = {
     "langues_actives": (list, "Langues auxquelles Dalila répond ; une langue désactivée reçoit une réponse en français."),
     "stt_provider": (("whisper", "azure", "navigateur"), "Reconnaissance vocale : modèles locaux, Azure (clé) ou navigateur."),
-    "tts_provider": (("piper", "azure", "navigateur"), "Lecture à voix haute : voix locales, Azure (clé) ou navigateur."),
+    "tts_provider": (("edge", "piper", "azure", "navigateur"),
+                     "Lecture à voix haute : edge-tts (gratuit, en ligne, repli Piper), voix locales Piper, Azure (clé) ou navigateur."),
     "comprehension_llm": (bool, "Gemini aide à comprendre les questions que les règles ne comprennent pas."),
     "apprentissage_auto": (bool, "Cycle d'apprentissage automatique quotidien."),
 }

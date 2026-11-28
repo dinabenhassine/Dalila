@@ -28,9 +28,10 @@ ip_courante: ContextVar[str] = ContextVar("ip_courante", default="inconnue")  # 
 
 
 def _groupe(chemin: str) -> str | None:
-    if chemin.startswith("/voix/transcrire") or chemin.startswith("/voix/lire"):
+    if chemin.startswith(("/voix/transcrire", "/voix/lire", "/api/voice/")):
         return "voix"
-    if chemin in ("/chat", "/reclamation", "/avis"):
+    if chemin in ("/chat", "/reclamation", "/avis", "/carte/chatbot") or chemin.startswith(
+            ("/carte/chatbot/", "/api/study/", "/api/acquisition/")):
         return "chat"
     if chemin.startswith("/admin/"):
         return "admin"
@@ -91,10 +92,14 @@ def verifier_admin(jeton: str | None, cle_ip: str | None = None, role: str = "ag
     return "admin"
 
 
-def _csp() -> str:
+def _csp(chemin: str = "/") -> str:
     cadres = " ".join(o for o in get_settings().cors_origins if o.startswith("http"))
-    return ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+    carte = chemin.startswith("/app")  # interface React : fond de carte Esri et polices Google
+    images = "'self' data: blob:" + (" https://server.arcgisonline.com" if carte else "")
+    styles = "'self' 'unsafe-inline'" + (" https://fonts.googleapis.com" if carte else "")
+    polices = "'self'" + (" https://fonts.gstatic.com" if carte else "")
+    return (f"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src {styles}; font-src {polices}; "
+            f"img-src {images}; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
             f"form-action 'self'; frame-ancestors 'self' {cadres}".strip())
 
 
@@ -113,7 +118,7 @@ class Securite(BaseHTTPMiddleware):
         h.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
         h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         if (h.get("content-type") or "").startswith("text/html"):
-            h.setdefault("Content-Security-Policy", _csp())
+            h.setdefault("Content-Security-Policy", _csp(request.url.path))
         if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
             h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         if request.url.path.startswith("/admin"):

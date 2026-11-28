@@ -116,11 +116,13 @@ def _resumer(t: str, lang: str) -> str:
 
 
 def moteur_lecture(lang: str) -> str:
-    """Azure si configuré, sinon Piper local si une voix existe pour la langue, sinon la voix du navigateur."""
+    """Azure si configuré, edge-tts si choisi (en ligne), sinon Piper local si une voix existe, sinon le navigateur."""
     s = get_settings()
-    from app.voix import azure, tts_piper
+    from app.voix import azure, edge, tts_piper
     if s.tts_provider == "azure" and azure.disponible():
         return "azure"
+    if s.tts_provider == "edge":
+        return "edge" if edge.disponible() else "navigateur"  # edge en pause : le navigateur lit (Piper non chargé)
     if s.tts_provider in ("piper", "azure") and tts_piper.disponible(lang):
         return "piper"
     return "navigateur"

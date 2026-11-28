@@ -136,7 +136,8 @@ def traduction_validee(texte_fr: str, variante: str) -> str | None:
 
 def disponible() -> bool:
     s = get_settings()
-    return (s.llm_provider == "gemini" and bool(s.gemini_api_key)) or (s.llm_provider == "ollama" and s.ollama_traduction)
+    return (s.llm_provider == "gemini" and bool(s.gemini_api_key)) or bool(s.groq_api_key) or \
+        (s.llm_provider == "ollama" and s.ollama_traduction)
 
 
 def cible(variante: str) -> str | None:
@@ -171,7 +172,30 @@ def modeles_gemini() -> list[str]:
             if "generateContent" in m.get("supportedGenerationMethods", [])]
 
 
-_epuises: set[str] = set()  # modèles dont le quota du jour est atteint, ou inutilisables avec cette clé
+class _Disjoncteur:
+    """Modèles mis de côté pour un temps : quota par minute (2 min), surcharge (10 min), quota du jour ou modèle
+    refusé (6 h). Une clé saturée ne fait plus attendre le visiteur : on passe tout de suite au fournisseur suivant."""
+
+    def __init__(self) -> None:
+        self._jusqu_a: dict[str, float] = {}
+
+    def add(self, modele: str, duree_s: float = 6 * 3600) -> None:
+        self._jusqu_a[modele] = time.monotonic() + duree_s
+
+    def __contains__(self, modele: str) -> bool:
+        fin = self._jusqu_a.get(modele)
+        if fin is None:
+            return False
+        if time.monotonic() >= fin:
+            del self._jusqu_a[modele]
+            return False
+        return True
+
+    def clear(self) -> None:
+        self._jusqu_a.clear()
+
+
+_epuises = _Disjoncteur()  # modèles Gemini en pause (quota, surcharge, refus)
 _candidats: list[str] | None = None
 
 
@@ -221,13 +245,133 @@ def _appel_gemini(modele: str, prompt: str, timeout: float) -> httpx.Response:
     return r
 
 
+def noter_reponse_gemini(modele: str, r: httpx.Response) -> None:
+    """Met un modèle en pause selon l'erreur reçue (utilisé par la traduction et la compréhension)."""
+    if r.status_code == 429:
+        _epuises.add(modele, 6 * 3600 if "PerDay" in r.text else 120)
+    elif r.status_code in (400, 403, 404):
+        _epuises.add(modele, 6 * 3600)
+    elif r.status_code >= 500:
+        _epuises.add(modele, 600)
+
+
+# ------------------------------------------------------------------ Groq : second LLM gratuit (API compatible OpenAI)
+_groq_pause: dict[str, float] = {}
+
+
+def groq_disponible() -> bool:
+    return bool(get_settings().groq_api_key)
+
+
+def appel_groq(prompt: str, timeout: float, json_mode: bool = False) -> str | None:
+    """Offre gratuite de Groq (limites par minute et par jour) : modèle principal puis modèle léger.
+    Renvoie None si Groq n'est pas configuré ou ne répond pas — jamais d'exception vers le visiteur."""
+    s = get_settings()
+    if not s.groq_api_key:
+        return None
+    fin = time.monotonic() + timeout
+    for modele in dict.fromkeys([s.groq_model, s.groq_model_secours]):
+        if _groq_pause.get(modele, 0) > time.monotonic():
+            continue
+        reste = fin - time.monotonic()
+        if reste < 1:
+            break
+        corps = {"model": modele, "temperature": 0, "messages": [{"role": "user", "content": prompt}]}
+        if json_mode:
+            corps["response_format"] = {"type": "json_object"}
+        try:
+            r = httpx.post("https://api.groq.com/openai/v1/chat/completions", timeout=reste, json=corps,
+                           headers={"Authorization": f"Bearer {s.groq_api_key}"})
+        except httpx.HTTPError as exc:
+            log.info("Groq (%s) sans réponse : %s", modele, type(exc).__name__)
+            continue
+        if r.status_code == 200:
+            try:
+                return r.json()["choices"][0]["message"]["content"].strip()
+            except (KeyError, IndexError, ValueError):
+                continue
+        _groq_pause[modele] = time.monotonic() + (120 if r.status_code == 429 else 600)
+        log.info("Groq (%s) : HTTP %s", modele, r.status_code)
+    return None
+
+
+_gemini_pause_jusqu_a = 0.0  # Gemini entier mis de côté après une lenteur ou une surcharge (tous modèles)
+
+
+def generer_texte(prompt: str, budget_s: float = 10.0, json_mode: bool = False) -> tuple[str | None, str]:
+    """Un appel court : Gemini (deux modèles au plus, sans attente de quota), puis Groq. -> (texte, fournisseur)"""
+    s = get_settings()
+    fin = time.monotonic() + budget_s
+    for fournisseur in list(dict.fromkeys(list(s.llm_ordre) + ["groq", "gemini"])):
+        reste = fin - time.monotonic()
+        if reste < 1:
+            break
+        if fournisseur == "groq":
+            texte = appel_groq(prompt, reste, json_mode)
+            if texte:
+                return texte, "groq"
+        elif fournisseur == "gemini":
+            texte, modele = _essai_gemini(prompt, fin)
+            if texte:
+                return texte, f"gemini:{modele}"
+    return None, "aucun"
+
+
+def _essai_gemini(prompt: str, fin: float) -> tuple[str | None, str | None]:
+    global _gemini_pause_jusqu_a
+    s = get_settings()
+    if s.gemini_api_key and time.monotonic() >= _gemini_pause_jusqu_a:
+        for modele in [m for m in _liste_modeles() if m not in _epuises][:2]:
+            reste = fin - time.monotonic()
+            if reste < 1:
+                break
+            try:
+                r = _appel_gemini(modele, prompt, reste)
+            except httpx.HTTPError as exc:
+                # Trop lent ou injoignable : mis de côté 2 minutes, les questions suivantes n'attendent plus.
+                log.info("Gemini sans réponse (%s, %s) : Gemini en pause 3 min", modele, type(exc).__name__)
+                _gemini_pause_jusqu_a = time.monotonic() + 180  # Google lent : on n'essaie pas un autre modèle
+                break
+            if r.status_code == 200:
+                try:
+                    parts = r.json()["candidates"][0]["content"]["parts"]
+                    texte = "".join(p.get("text", "") for p in parts).strip()
+                    if texte:
+                        return texte, modele
+                except (KeyError, IndexError, ValueError):
+                    pass
+                continue
+            noter_reponse_gemini(modele, r)
+            if r.status_code >= 500:  # surcharge côté Google : inutile d'insister sur un autre modèle tout de suite
+                _gemini_pause_jusqu_a = time.monotonic() + 180
+                log.info("Gemini surchargé (HTTP %s) : Gemini en pause 3 min", r.status_code)
+                break
+    return None, None
+
+
+def etat_fournisseurs() -> dict:
+    """Pour le back-office : quels fournisseurs sont configurés et lesquels sont en pause."""
+    s = get_settings()
+    gemini = [m for m in _liste_modeles()[:6]] if s.gemini_api_key else []
+    return {"gemini_configure": bool(s.gemini_api_key), "gemini_en_pause": [m for m in gemini if m in _epuises],
+            "groq_configure": bool(s.groq_api_key),
+            "groq_en_pause": [m for m, t in _groq_pause.items() if t > time.monotonic()]}
+
+
 def _generer(prompt: str, timeout: float) -> str:
     s = get_settings()
-    if s.llm_provider == "gemini" and s.gemini_api_key:
+    if s.groq_api_key and list(s.llm_ordre)[:1] == ["groq"]:
+        texte = appel_groq(prompt, timeout)
+        if texte:
+            return texte
+    if s.llm_provider == "gemini" and s.gemini_api_key and any(m not in _epuises for m in _liste_modeles()):
         attentes = 0
         while True:
             modele = next((m for m in _liste_modeles() if m not in _epuises), None)
             if modele is None:
+                texte = appel_groq(prompt, timeout)
+                if texte:
+                    return texte
                 raise QuotaEpuise("quota gratuit Gemini épuisé pour aujourd'hui sur tous les modèles")
             r = _appel_gemini(modele, prompt, timeout)
             if r.status_code in (400, 403, 404):
@@ -244,11 +388,16 @@ def _generer(prompt: str, timeout: float) -> str:
                     continue
             if r.status_code in (500, 503):  # modèle surchargé côté Google : on passe au suivant
                 log.warning("Modèle %s surchargé (%s) : modèle suivant", modele, r.status_code)
-                _epuises.add(modele)
+                _epuises.add(modele, 600)
                 continue
             r.raise_for_status()
             parts = r.json()["candidates"][0]["content"]["parts"]
             return "".join(p.get("text", "") for p in parts).strip()
+    if s.groq_api_key:
+        texte = appel_groq(prompt, timeout)
+        if texte:
+            return texte
+        raise QuotaEpuise("Gemini et Groq indisponibles")
     r = httpx.post(f"{s.ollama_url}/api/generate", timeout=timeout,
                    json={"model": s.ollama_model, "prompt": prompt, "stream": False, "options": {"temperature": 0}})
     r.raise_for_status()

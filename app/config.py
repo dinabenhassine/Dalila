@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     llm_provider: str = "gemini"  # gemini | ollama
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
+    # Second LLM gratuit (console.groq.com) : pris dès que Gemini est saturé. Compréhension et traduction seulement.
+    groq_api_key: str | None = None
+    groq_model: str = "openai/gpt-oss-120b"  # modèle ouvert le plus capable de l'offre gratuite de Groq
+    groq_model_secours: str = "llama-3.3-70b-versatile"
+    # Ordre d'essai des LLM (compréhension, traduction, commandes) : Groq répond en moins d'une seconde.
+    llm_ordre: list[str] = Field(default_factory=lambda: ["groq", "gemini"])
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2"
     # Ollama llama3.2 (3B) traduit mal le tunisien et les textes juridiques (mesuré : contresens, 11 s) :
@@ -32,7 +38,7 @@ class Settings(BaseSettings):
     # Compréhension des questions difficiles par Gemini (intention + entités seulement, jamais de chiffres) :
     # appelée seulement quand les règles ne savent pas répondre ; abandon au-delà du délai (réponse des règles).
     comprehension_llm: bool = True
-    comprehension_llm_timeout_s: float = 8.0
+    comprehension_llm_timeout_s: float = 4.0
 
     # Recherche par le sens (BF17) : modèle local, facultatif.
     embeddings_actifs: bool = True
@@ -67,7 +73,7 @@ class Settings(BaseSettings):
 
     # Voix (interchangeables par configuration, BNF10).
     stt_provider: str = "whisper"  # whisper (modèles locaux) | azure | navigateur
-    tts_provider: str = "piper"  # piper (local, toutes les langues) | azure | navigateur
+    tts_provider: str = "edge"  # edge (gratuit, en ligne, repli piper) | piper (local) | azure | navigateur
     # Reconnaissance locale : Whisper-small affiné sur le tunisien (CTranslate2 int8, Apache-2.0).
     whisper_modele: str = "TheBiggyBang/whisper-small-tunisian-derja-ct2"
     whisper_langues: list[str] = Field(default=["tn", "dz", "ly", "ar", "fr", "en", "de", "tr"])

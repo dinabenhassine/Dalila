@@ -124,6 +124,27 @@ tests/                  jeu de test 8 langues et tests automatiques
 - [x] **Phase 5** : services avancés — voisinage du lot (activité des lots voisins d'après la carte de l'AFI, compatibilité avec le projet : agroalimentaire / pharmaceutique à côté d'une chimie ou d'un recyclage → déconseillé avec un autre lot proposé ; jamais de nom d'entreprise) ; demande d'acquisition préremplie (BF11) : récapitulatif, correction, confirmation explicite, remise à Laravel (`GET /admin/demandes`), rien n'est déposé sans le formulaire officiel ; étude de projet guidée en 10 questions avec synthèse et PDF (`/etude/<ref>.pdf`) ; conversation vocale continue (BF13, bouton 🗣) ; promoteur connecté : réponse honnête sur le suivi de dossier (pas d'accès aux dossiers de l'AFI)
 - [x] **Phase 6** : sécurité (limite de débit par IP, en-têtes et CSP, jeton admin en temps constant avec verrouillage, historique borné, tests d'injection, questions anonymisées avant Gemini, dépendances sans vulnérabilité connue — `scripts/audit_securite.py`) ; intégration Laravel (`docs/integration_laravel.md`) ; déploiement systemd + Nginx HTTPS + MariaDB (`deploy/`, `docs/deploiement.md`) ; livrables : mesures finales, licences et coûts, limites (`docs/livrables.md`) ; scénario de démonstration (`docs/scenario_demo.md`)
 
+### Interface carte (React) — http://localhost:8000/app
+Carte interactive (zones, lots, contours), chat, voix continue, étude de projet et demande d'acquisition, reprise
+de dalila-afi-master et branchée sur ce backend (`app/api_carte.py`). Déjà compilée (`app/static/carte/`) : rien à
+installer. Sources dans `frontend/`. La page de démonstration simple reste sur http://localhost:8000/.
+
+### LLM et voix (tous gratuits)
+- **Gemini** puis **Groq** (`GROQ_API_KEY`, gratuite sur console.groq.com) : dès qu'une clé Gemini est saturée, Dalila
+  passe à Groq sans attendre ; ils servent seulement à comprendre, traduire et aux commandes « explique / résume ».
+- Lecture à voix haute : **edge-tts** (`TTS_PROVIDER=edge`, gratuit, en ligne, voix tunisienne), repli **Piper**
+  hors ligne, puis la voix du navigateur.
+
+### Commandes de conversation
+« traduis en anglais », « j'ai pas compris », « résume », « répète », « efface la conversation », « corrige : … » :
+Dalila les exécute (`app/commandes.py`). Traduire une réponse dans une des 8 langues rejoue la question (aucune
+invention) ; reformuler ou résumer passe par le LLM avec les garde-fous (aucun chiffre ajouté). Le hors-sujet
+(météo, capitale…) reste refusé.
+
+### Recommandation de lots par facteurs
+« j'ai un projet agroalimentaire, proposez-moi un lot » : note sur 100 par lot (besoins de l'activité, voisinage,
+zone de développement régional, prix, superficie, services) — `app/metier/recommandation.py`.
+
 Conformité au cahier des charges, exigence par exigence : `docs/conformite_cahier.md` (rejouée par `tests/test_cahier.py`).
 
 ### Limites connues de la phase 1

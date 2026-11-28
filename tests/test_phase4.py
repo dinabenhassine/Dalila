@@ -57,6 +57,10 @@ def gemini_simule(monkeypatch):
     monkeypatch.setattr(llm, "_appel_gemini", appel)
     monkeypatch.setattr(llm, "_liste_modeles", lambda: ["simule"])
     monkeypatch.setattr(get_settings(), "llm_provider", "gemini")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "cle-de-test")
+    monkeypatch.setattr(get_settings(), "groq_api_key", None)
+    llm._epuises.clear()
+    monkeypatch.setattr(llm, "_gemini_pause_jusqu_a", 0.0)
     comprehension_llm._cache.clear()
     return appels
 
@@ -87,6 +91,8 @@ def test_gemini_indisponible_garde_les_regles(monkeypatch):
     monkeypatch.setattr(llm, "disponible", lambda: True)
     monkeypatch.setattr(llm, "_liste_modeles", lambda: ["simule"])
     monkeypatch.setattr(llm, "_appel_gemini", lambda *a: (_ for _ in ()).throw(llm.httpx.ConnectTimeout("x")))
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "cle-de-test")
+    monkeypatch.setattr(get_settings(), "groq_api_key", None)
     comprehension_llm._cache.clear()
     r = traiter(ChatRequest(message="xyzzy plugh"))
     assert r.source == "secours"  # aucune panne : la réponse des règles reste

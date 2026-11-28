@@ -19,6 +19,11 @@ from app.schemas import ChatRequest, ChatResponse
 
 log = logging.getLogger("dalila.pipeline")
 
+# Langue choisie par le visiteur dans le menu de l'interface (carte React) : elle l'emporte sur la détection.
+from contextvars import ContextVar  # noqa: E402
+
+langue_imposee: ContextVar = ContextVar("langue_imposee", default=None)
+
 # Message de repli, dans chaque langue (BF6, BF24). Le contact est ajouté tel quel, non traduit.
 _SECOURS = {
     "fr": "Je n'ai pas encore d'information fiable pour répondre à cette question. Vous pouvez contacter l'AFI :",
@@ -78,7 +83,72 @@ def prechauffer() -> None:
     sens.index("cahiers", lambda: index_cahiers().docs)
 
 
-def traiter(req: ChatRequest) -> ChatResponse:
+def _executer_commande(req: ChatRequest, historique: list[dict], cmd, t0: float) -> ChatResponse:
+    """« traduis ça », « j'ai pas compris », « résume », « répète », « efface », « corrige : … » (app/commandes.py)."""
+    from app import commandes
+    from app.redaction.textes import t
+    a = analyser(req.message, historique, req.lang)
+    prec = commandes.derniere_reponse(historique)
+    if langue_imposee.get() is not None:
+        a.detection = langue_imposee.get()
+    elif prec and len(req.message.split()) <= 3 and not any(detecter(req.message).scores.values()):
+        a.detection = analyser(prec[:400], [], None).detection  # « explique », « résume » : langue de la réponse
+    v = variante(a.lang, a.script)
+    action, source, message = None, "commande", None
+    if cmd.type == "effacer":
+        message, action = t("cmd_efface", v), "effacer_historique"
+    elif cmd.type == "corriger":
+        if cmd.texte:
+            r = commandes.par_llm("corriger", cmd.texte, commandes.NOMS_VARIANTES.get(v, "French"))
+            message, source = (t("cmd_correction", v) + "\n" + r, "llm") if r else (t("cmd_indispo", v), "commande")
+        else:
+            message = t("cmd_corriger_quoi", v)
+    elif cmd.type == "traduire" and cmd.texte:
+        cible = cmd.cible or ("en" if v != "en" else "fr")
+        nom = cible if cmd.autre_langue else commandes.NOMS_VARIANTES.get(cible, "French")
+        r = commandes.par_llm("traduire", cmd.texte, nom)
+        message, source = (t("cmd_traduction", v) + "\n" + r, "llm") if r else (t("cmd_indispo", v), "commande")
+    elif not prec:
+        message = t("cmd_rien", v)
+    elif cmd.type == "repeter":
+        message = prec
+    elif cmd.type == "traduire":
+        cible = cmd.cible or (a.lang if a.lang != "fr" or v == "fr" else "en")
+        question = commandes.derniere_question(historique)
+        from app import etude
+        en_cours = etude.en_cours(req.session_id) if req.session_id else None
+        if not cmd.autre_langue and en_cours and etude.prochaine(en_cours) is not None:
+            # Étude guidée en cours : on repose la question en cours dans la langue demandée (et l'étude continue dedans)
+            script = "latin" if cible in ("fr", "en", "de", "tr") else ("arabizi" if v.endswith("_az") and cible == a.lang else "arabe")
+            v_cible = variante(cible, script)
+            en_cours["lang"] = v_cible
+            etude.enregistrer(en_cours)
+            sortie = ChatResponse(message=agent._question_etude(etude.prochaine(en_cours), v_cible), lang=cible,
+                                  script=script, source="commande", intention="commande_traduire")
+            return _journaliser(req, sortie, t0)
+        if not cmd.autre_langue and question:
+            # Mêmes données, mêmes gabarits, autre langue : la question précédente est rejouée (aucune invention).
+            script = "latin" if cible in ("fr", "en", "de", "tr") else ("arabizi" if v.endswith("_az") and cible == a.lang else "arabe")
+            idx = max(i for i, m in enumerate(historique) if m.get("role") == "user" and m.get("content") == question)
+            rejeu = traiter(req.model_copy(update={"message": question, "history": req.history[:idx]}),
+                            _forcer=Detection(cible, script, 1.0), _journal=False)
+            rejeu.intention, rejeu.source = "commande_traduire", "commande"
+            return _journaliser(req, rejeu, t0, rejeu.ref)
+        nom = cible if cmd.autre_langue else commandes.NOMS_VARIANTES.get(cible, "English")
+        r = commandes.par_llm("traduire", prec, nom)
+        message, source = (r, "llm") if r else (t("cmd_indispo", v), "commande")
+    else:  # pas_compris, resumer
+        r = commandes.par_llm(cmd.type, prec, commandes.NOMS_VARIANTES.get(v, "French"))
+        entete = t("cmd_reformule" if cmd.type == "pas_compris" else "cmd_resume", v)
+        message, source = (entete + "\n" + (r or commandes.version_courte(prec))), ("llm" if r else "commande")
+    sortie = ChatResponse(message=message, lang=a.lang, script=a.script, source=source, action=action,
+                          intention=f"commande_{cmd.type}")
+    if req.voix:
+        sortie.lecture = _lecture(sortie, a, None, {})
+    return _journaliser(req, sortie, t0)
+
+
+def traiter(req: ChatRequest, *, _forcer: Detection | None = None, _journal: bool = True) -> ChatResponse:
     """Point d'entrée unique de l'agent. Ne lève jamais d'exception vers l'appelant.
 
     Exactitude (BNF1) : les chiffres des gabarits viennent des données ; ceux des textes officiels traduits
@@ -86,8 +156,20 @@ def traiter(req: ChatRequest) -> ChatResponse:
     """
     t0 = time.perf_counter()
     historique = [h.model_dump() for h in req.history]
+    if _forcer is None:
+        from app import commandes
+        try:
+            cmd = commandes.detecter(req.message)
+            if cmd:
+                return _executer_commande(req, historique, cmd, t0)
+        except Exception:  # une commande ratée ne doit pas bloquer : on traite le message comme une question
+            log.exception("Commande de conversation")
     try:
         a = analyser(req.message, historique, req.lang)
+        if _forcer is not None:  # traduction d'une réponse : même question, langue imposée
+            a.detection = _forcer
+        elif langue_imposee.get() is not None:  # langue choisie dans le menu de l'interface
+            a.detection = langue_imposee.get()
         # Contexte de la conversation pour les outils qui en ont besoin (lot choisi sur la carte, brouillon de demande).
         a.session_id, a.contexte, a.historique = req.session_id, req.contexte, historique
         v = variante(a.lang, a.script)
@@ -153,6 +235,9 @@ def traiter(req: ChatRequest) -> ChatResponse:
         log.exception("Échec du traitement, réponse de secours")
         numero = _noter_erreur(req.message)
         sortie, ref = reponse_secours(req.lang or "fr", intention="erreur_interne"), numero
+    if not _journal:
+        sortie.ref = ref
+        return sortie
     return _journaliser(req, sortie, t0, ref)
 
 
@@ -160,6 +245,8 @@ def _a_reformuler(a, rep) -> bool:
     """Réponse de secours, ou « hors périmètre » sans sujet manifestement étranger (météo, sport…)."""
     if a.intention == "service_non_couvert":
         return False
+    if len(a.texte.split()) <= 2 and not a.concepts:
+        return False  # « halo », « ok », un mot inconnu : le LLM n'apporterait rien, le visiteur n'attend pas
     if rep.source == "secours" or not rep.message:
         return "HorsSujet" not in a.concepts
     return False
@@ -190,7 +277,7 @@ def _lecture(sortie: ChatResponse, a, handler, kwargs) -> dict | None:
         if a.script == "arabizi":
             if sortie.source == "secours":
                 texte = reponse_secours(a.lang, "arabe").message
-            else:
+            elif handler is not None:
                 texte = handler(a, a.lang, **kwargs).message or texte
         return lecture.preparer(texte, a.lang)
     except Exception:  # la lecture ne doit jamais empêcher la réponse écrite (BNF4, BNF7)

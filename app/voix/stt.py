@@ -278,4 +278,5 @@ def _lieu_approche(mot: str, noms: dict[str, str], contexte_lieu: bool = True) -
 
 
 def post_traitement(texte: str) -> str:
-    return _recoller_lieux(_nombres_ar(_nombres_fr(texte)))
+    from app.nlp.nombres_parles import convertir  # villes mal entendues (« جابس » → قابس, « في سوس » → سوسة…)
+    return convertir(_recoller_lieux(_nombres_ar(_nombres_fr(texte))))

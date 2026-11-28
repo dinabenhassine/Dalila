@@ -79,9 +79,26 @@ def articles_cahier(zone_id: int, requete: str, k: int = 2) -> list[tuple[float,
     return res
 
 
+def _departager_rrf(res: list[tuple[float, Doc]], requete: str, corpus: str) -> list[tuple[float, Doc]]:
+    """Deux fiches presque à égalité par les mots-clés (écart < 10 %) : on les départage par le sens, en fusionnant les
+    deux classements (Reciprocal Rank Fusion, k = 60). Le score BM25 reste celui de la fiche : les seuils ne bougent pas."""
+    if len(res) < 2 or res[1][0] < 0.9 * res[0][0]:
+        return res
+    try:
+        from app.semantique import sens
+        docs_fn = {"connaissances": lambda: index_connaissances().docs}[corpus]
+        par_sens = sens.index(corpus, docs_fn).chercher(requete, 5)
+    except Exception:  # modèle de sens indisponible : classement par mots-clés
+        return res
+    rang_sens = {d.id: i for i, (_, d) in enumerate(par_sens)}
+    fusion = {d.id: 1 / (60 + i) + (1 / (60 + rang_sens[d.id]) if d.id in rang_sens else 0) for i, (_, d) in enumerate(res)}
+    return sorted(res, key=lambda x: -fusion[x[1].id])
+
+
 def chercher_connaissance(requete: str, couverture_min: float = 0.5) -> tuple[float, Doc] | None:
     """Meilleure connaissance validée, si elle couvre assez la question (évite les faux amis)."""
-    return _meilleur(index_connaissances().chercher(requete, 3), requete, couverture_min, score_min=4.0)
+    res = _departager_rrf(index_connaissances().chercher(requete, 3), requete, "connaissances")
+    return _meilleur(res, requete, couverture_min, score_min=4.0)
 
 
 def chercher_source(requete: str, couverture_min: float = 0.6) -> tuple[float, Doc] | None:

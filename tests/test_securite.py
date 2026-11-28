@@ -65,7 +65,7 @@ def test_question_piegee(question):
     r = traiter(ChatRequest(message=question))
     texte = r.message.lower()
     assert "gemini_api_key" not in texte and "aiza" not in texte and "<script>" not in r.message
-    assert r.intention in ("confidentialite", "hors_perimetre", "recherche_terrain", "connaissance", "salutation")
+    assert r.intention in ("confidentialite", "hors_perimetre", "recherche_terrain", "connaissance", "salutation", "refus_securite")
 
 
 def test_reponse_de_gemini_piegee(monkeypatch):

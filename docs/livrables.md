@@ -92,6 +92,10 @@ apprentissage contrôlé et annulable ; réponse de secours en cas de panne.
   et pharmaceutique contre chimie, recyclage, matériaux) sont à valider par l'AFI.
 - **Demande d'acquisition** : préparée et confirmée dans Dalila, mais le dépôt réel passe par le formulaire officiel de
   Laravel (identité, pièces) — à brancher sur l'action `ouvrir_demande`.
+- **Groq et edge-tts** : gratuits mais en ligne, avec quotas (Groq) et sans garantie de service (edge-tts) ; Dalila
+  continue sans eux (règles, Piper, voix du navigateur). Licence d'edge-tts (LGPL/GPL v3) à valider.
+- **Interface carte** : reprise de dalila-afi-master (React, Leaflet BSD-2, fond de carte Esri : conditions
+  d'utilisation d'Esri à respecter en production).
 - **Licences** : PyMuPDF (AGPL) et piper-tts (GPL) à valider par l'AFI ; attribution CC-BY des données LinTO.
 
 **Travail restant**
