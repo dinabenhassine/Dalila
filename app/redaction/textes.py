@@ -856,3 +856,54 @@ M.update({
     "statut_transmise": _l("transmise à l'AFI", "sent to AFI", "an die AFI übermittelt", "AFI'ye iletildi", "أُحيل إلى الوكالة", "تبعث للوكالة", "tba3ath lel AFI"),
     "statut_annulee": _l("annulée", "cancelled", "storniert", "iptal edildi", "ملغى", "تلغى", "tlgha"),
 })
+
+M.update({
+    "fav_liste": _l("Vos lots favoris :", "Your favourite plots:", "Ihre Lieblingsgrundstücke:", "Favori arsalarınız:",
+                    "مقاسمك المفضّلة:", "المقاسم المفضّلة متاعك:", "El ma9asem el mofadhla mta3ek:"),
+    "fav_aucun": _l("Vous n'avez pas encore de lot en favori : connectez-vous et ajoutez des lots en favoris sur la carte.",
+                    "You have no favourite plots yet: log in and add plots to your favourites on the map.",
+                    "Sie haben noch keine Lieblingsgrundstücke: Melden Sie sich an und fügen Sie Grundstücke auf der Karte hinzu.",
+                    "Henüz favori arsanız yok: giriş yapın ve haritadan arsaları favorilere ekleyin.",
+                    "ليس لديك مقاسم مفضّلة بعد: سجّل الدخول وأضف مقاسم إلى المفضّلة من الخريطة.",
+                    "ما عندكش مقاسم مفضّلة: ادخل لحسابك وزيد مقاسم للمفضّلة من الخريطة.",
+                    "Ma 3andekch ma9asem mofadhla: odkhel l 7sabek w zid ma9asem mel kharita."),
+    "fav_dispo": _l("disponible", "available", "verfügbar", "müsait", "متاح", "متاح", "mte7"),
+    "fav_pris": _l("plus disponible", "no longer available", "nicht mehr verfügbar", "artık müsait değil", "لم يعد متاحاً", "موش متاح", "moch mte7"),
+})
+
+M.update({
+    "service_non_couvert": _l(
+        "Cette démarche ne fait pas partie des services de l'AFI que je connais (acquisition d'un lot, ventes aux enchères, attestations de situation foncière, d'hypothèque ou de mainlevée, acte de précision, autorisation de vente, copie conforme). Je préfère ne pas inventer de démarche : l'AFI pourra vous orienter.",
+        "This procedure is not one of the AFI services I know (plot purchase, auctions, land status, mortgage or release certificates, deed of precision, sale authorisation, certified copy). I'd rather not invent a procedure: AFI can direct you.",
+        "Dieses Verfahren gehört nicht zu den mir bekannten Diensten der AFI (Grundstückserwerb, Versteigerungen, Bescheinigungen zu Grundbuchstand, Hypothek oder Löschung, Präzisierungsurkunde, Verkaufsgenehmigung, beglaubigte Kopie). Ich erfinde kein Verfahren: Die AFI kann Sie beraten.",
+        "Bu işlem bildiğim AFI hizmetlerinden biri değil (arsa edinimi, açık artırmalar, tapu durumu, ipotek veya ipotek kaldırma belgeleri, tespit senedi, satış izni, onaylı suret). Bir prosedür uydurmak istemem: AFI sizi yönlendirebilir.",
+        "هذا الإجراء ليس من خدمات الوكالة التي أعرفها (اقتناء مقسم، البتّات العمومية، شهادات الوضعية العقارية أو ترسيم الرهن أو رفع اليد، عقد التدقيق، رخصة البيع، النسخة المطابقة). لا أريد أن أخترع إجراءً: يمكن للوكالة توجيهك.",
+        "الإجراء هذا موش من خدمات الوكالة اللي نعرفها (شراء مقسم، البتّة، شهائد الوضعية العقارية والرهن ورفع اليد، عقد التدقيق، رخصة البيع، النسخة المطابقة). ما نحبش نخترع إجراء: الوكالة تنجم توجهك.",
+        "El ijra2 hedha moch men khadamet el AFI elli na3refha (chre ma9sem, el betta, chhed el wadh3iya w er-rahn w raf3 el yed, 3a9d et-tad9i9, rokhset el bi3, en-noskha el mota3ba9a). Ma n7ebch nekhtra3 ijra2: el AFI tnajjem twajhek."),
+})
+
+M.update({
+    "choix_reprendre": _l("Reprendre mon projet", "Resume my project", "Mein Projekt fortsetzen", "Projeme devam et",
+                          "استئناف مشروعي", "نكمّل مشروعي", "nkammel machrou3i"),
+    "reprise_connexion": _l("Pour reprendre votre projet d'une visite à l'autre, connectez-vous à votre espace promoteur : je retrouverai alors votre projet, vos demandes et vos études.",
+                            "To pick up your project from one visit to the next, log in to your developer area: I will then find your project, applications and studies.",
+                            "Um Ihr Projekt beim nächsten Besuch fortzusetzen, melden Sie sich in Ihrem Investorenbereich an: Dann finde ich Ihr Projekt, Ihre Anträge und Analysen wieder.",
+                            "Projenize bir ziyaretten diğerine devam etmek için yatırımcı alanınıza giriş yapın: projenizi, başvurularınızı ve çalışmalarınızı bulurum.",
+                            "لاستئناف مشروعك من زيارة إلى أخرى، سجّل الدخول إلى فضاء الباعث: سأجد عندها مشروعك ومطالبك ودراساتك.",
+                            "باش تكمّل مشروعك من زيارة لأخرى، ادخل لفضاء الباعث: وقتها نلقى مشروعك والمطالب والدراسات متاعك.",
+                            "Bech tkammel machrou3ek men ziyara l okhra, odkhel l fadha2 el ba3eth: wa9tha nal9a machrou3ek w el matalib w ed-dirasat."),
+    "reprise_rien": _l("Je n'ai encore rien retenu de votre projet. Décrivez-le (activité, région, superficie, emplois) ou lancez l'étude guidée.",
+                       "I haven't recorded anything about your project yet. Describe it (activity, region, area, jobs) or start the guided study.",
+                       "Ich habe noch nichts über Ihr Projekt gespeichert. Beschreiben Sie es (Tätigkeit, Region, Fläche, Arbeitsplätze) oder starten Sie die geführte Analyse.",
+                       "Projeniz hakkında henüz bir şey kaydetmedim. Projenizi anlatın (faaliyet, bölge, alan, istihdam) veya rehberli çalışmayı başlatın.",
+                       "لم أحفظ شيئاً عن مشروعك بعد. صِفه (النشاط، الجهة، المساحة، مواطن الشغل) أو ابدأ الدراسة الموجّهة.",
+                       "مازلت ما حفظت شي على مشروعك. احكيلي عليه (النشاط، الجهة، المساحة، الخدّامة) ولا ابدا الدراسة.",
+                       "Mazelt ma 7fadht chay 3la machrou3ek. A7kili 3lih (en-nacha6, el jiha, el misa7a, el khaddema) wala ebda ed-dirasa."),
+    "reprise_projet": _l("Votre projet tel que vous me l'avez décrit :", "Your project as you described it:", "Ihr Projekt, wie Sie es beschrieben haben:",
+                         "Bana anlattığınız projeniz:", "مشروعك كما وصفته:", "مشروعك كيف ما حكيتلي عليه:", "Machrou3ek kif ma 7kitli 3lih:"),
+    "reprise_etude_en_cours": _l("Votre étude de projet n'est pas terminée : on la reprend.", "Your project study is not finished: let's continue it.",
+                                 "Ihre Projektanalyse ist nicht abgeschlossen: Wir setzen sie fort.", "Proje çalışmanız bitmedi: devam ediyoruz.",
+                                 "دراسة مشروعك لم تكتمل: لنواصلها.", "الدراسة متاع مشروعك ما كملتش: نكمّلوها.", "Ed-dirasa mta3 machrou3ek ma kmletch: nkammlouha."),
+    "reprise_etude_finie": _l("Votre dernière étude de projet :", "Your latest project study:", "Ihre letzte Projektanalyse:", "Son proje çalışmanız:",
+                              "آخر دراسة لمشروعك:", "آخر دراسة عملتها:", "Ekher dirasa 3maltha:"),
+})

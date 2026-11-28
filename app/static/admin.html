@@ -46,7 +46,11 @@
   <button role="tab" data-onglet="questions">Questions sans réponse</button>
   <button role="tab" data-onglet="reclamations">Réclamations</button>
   <button role="tab" data-onglet="apprentissage">Apprentissage</button>
+  <button role="tab" data-onglet="besoins">Besoins</button>
+  <button role="tab" data-onglet="demandes">Demandes</button>
+  <button role="tab" data-onglet="connaissances">Connaissances</button>
   <button role="tab" data-onglet="erreurs">Erreurs</button>
+  <button role="tab" data-onglet="parametres" id="onglet-parametres">Paramètres</button>
 </nav>
 <p id="message" role="alert"></p>
 <main id="contenu"><div class="carte">Saisissez le jeton d'administration (<code>ADMIN_TOKEN</code> dans <code>.env</code>), puis « Se connecter ».</div></main>
@@ -57,7 +61,7 @@ let onglet = "tableau";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function jeton() { try { return sessionStorage.getItem("dalila-admin") || ""; } catch { return ""; } }
 $("jeton").value = jeton();
-$("connexion").onclick = () => { try { sessionStorage.setItem("dalila-admin", $("jeton").value.trim()); } catch {} afficher(); };
+$("connexion").onclick = () => { try { sessionStorage.setItem("dalila-admin", $("jeton").value.trim()); } catch {} role(); afficher(); };
 
 async function api(url, options = {}) {
   $("message").textContent = "";
@@ -128,6 +132,76 @@ async function afficher() {
         await api(`/admin/apprentissage/${b.dataset.annuler}/annuler`, { method: "POST", body: JSON.stringify({ motif }) });
         afficher();
       });
+    } else if (onglet === "besoins") {
+      const b = await api("/admin/besoins?jours=30");
+      const bloc = (titre, o) => `<div class="chiffre"><b>${Object.entries(o).map(([k, v]) => `${esc(k)} : ${v}`).join("<br>") || "—"}</b><span>${titre}</span></div>`;
+      c.innerHTML = `<div class="chiffres">${bloc("par stade du projet", b.par_stade)}${bloc("par sentiment", b.par_sentiment)}${bloc("secteurs demandés", b.secteurs_demandes)}</div>
+        <p class="muted">Conversations des ${b.jours} derniers jours, analysées par règles à partir du journal anonymisé.</p>
+        <table><tr><th>Début</th><th>Profil</th><th>Langue</th><th>Intention</th><th>Stade</th><th>Sentiment</th><th>Projet</th><th>Sans réponse</th></tr>
+        ${b.conversations.map(x => `<tr><td>${esc(x.debut)}<div class="muted">${x.questions} question(s)</div></td><td>${esc(x.profil)}</td><td>${esc(x.langue)} / ${esc(x.ecriture)}</td>
+          <td>${esc(x.intention)}</td><td><span class="etiquette">${esc(x.stade)}</span></td><td>${esc(x.sentiment)}</td>
+          <td>${[x.secteurs.join(", "), x.gouvernorats.join(", "), x.superficie_m2 ? x.superficie_m2 + " m²" : ""].filter(Boolean).map(esc).join(" · ")}</td>
+          <td><ul>${x.sans_reponse.map(q => `<li dir="auto">${esc(q)}</li>`).join("")}</ul></td></tr>`).join("") || '<tr><td colspan="8" class="muted">Aucune conversation.</td></tr>'}</table>`;
+    } else if (onglet === "demandes") {
+      const ds = await api("/admin/demandes");
+      c.innerHTML = `<p class="muted">Demandes d'acquisition préparées avec Dalila. « confirmee » : le promoteur a confirmé le récapitulatif ; Laravel ouvre alors le formulaire officiel prérempli, puis la passe en « transmise ».</p>
+        <table><tr><th>Référence</th><th>Date</th><th>Lot / zone</th><th>Activité</th><th>Superficie</th><th>Emplois</th><th>Investissement</th><th>Statut</th></tr>
+        ${ds.map(d => `<tr><td><b>${esc(d.ref)}</b>${d.promoteur_id ? '<div class="muted">promoteur connecté</div>' : ""}</td><td>${esc(d.modifie_le || d.cree_le)}</td>
+          <td>${d.lot_id ? "lot " + esc(d.lot_id) : "—"} / ${esc(d.zone_id || "—")}</td><td>${esc(d.secteur || "—")}</td><td>${d.superficie ? esc(d.superficie) + " m²" : "—"}</td>
+          <td>${esc(d.emplois ?? "—")}</td><td>${d.investissement ? esc(d.investissement) + " DT" : "—"}</td>
+          <td><span class="${esc(d.statut)}">${esc(d.statut)}</span><br>${d.statut === "brouillon" ? "" : ["transmise", "annulee"].map(st => `<button class="action" data-dem="${esc(d.ref)}" data-statut="${st}">${st === "transmise" ? "Transmise" : "Annuler"}</button>`).join(" ")}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">Aucune demande.</td></tr>'}</table>`;
+      c.querySelectorAll("[data-dem]").forEach(btn => btn.onclick = async () => {
+        await api(`/admin/demandes/${btn.dataset.dem}`, { method: "POST", body: JSON.stringify({ statut: btn.dataset.statut }) });
+        afficher();
+      });
+    } else if (onglet === "connaissances") {
+      const cs = await api("/admin/concepts");
+      c.innerHTML = `<div class="carte"><h3>Ajouter un synonyme</h3>
+        <p class="muted">Une forme (mot ou expression, toute langue ou arabizi) rattachée à un concept existant. Contrôle automatique : pas de chiffre, jeu de test rejoué sans perte. Publié dans une nouvelle version, annulable dans l'onglet Apprentissage.</p>
+        <input id="forme" placeholder="forme, ex. blassa" dir="auto"> →
+        <select id="concept">${cs.map(x => `<option>${esc(x.concept)}</option>`).join("")}</select>
+        <input id="exemple" placeholder="question d'exemple (facultatif)" dir="auto" style="min-width:260px">
+        <button class="action" id="ajouter">Ajouter</button> <span id="res-syn"></span></div>
+        <div class="carte"><h3>Base de connaissances (85 fiches validées)</h3>
+        <p class="muted">Les fiches sont ajoutées, modifiées ou désactivées dans le back-office Laravel (table <code>chatbot_connaissances</code>, champ <code>actif</code>). Après un changement, rechargez l'index de Dalila :</p>
+        <button class="action" id="recharger">↻ Recharger les connaissances</button> <span id="res-rech"></span></div>
+        <div class="carte"><h3>Revenir à une version précédente</h3>
+        <p class="muted">Annule tous les ajouts publiés après la version choisie (synonymes et formulations).</p>
+        <input id="version" type="number" min="0" placeholder="n° de version" style="width:120px"> <button class="action" id="retour">Revenir</button> <span id="res-ver"></span></div>
+        <table><tr><th>Concept</th><th>Formes du lexique</th><th>Formes apprises</th></tr>
+        ${cs.map(x => `<tr><td>${esc(x.concept)}</td><td>${x.formes}</td><td dir="auto">${x.apprises.map(esc).join(", ")}</td></tr>`).join("")}</table>`;
+      $("ajouter").onclick = async () => {
+        $("res-syn").textContent = "Contrôle en cours…";
+        const r = await api("/admin/synonymes", { method: "POST", body: JSON.stringify({ forme: $("forme").value, concept: $("concept").value, exemples: $("exemple").value ? [$("exemple").value] : [] }) });
+        $("res-syn").textContent = r.publie ? `Publié (version ${r.version}).` : `Rejeté : ${r.motif}`;
+      };
+      $("recharger").onclick = async () => { const r = await api("/admin/connaissances/recharger", { method: "POST" }); $("res-rech").textContent = `${r.connaissances_actives} fiches actives.`; };
+      $("retour").onclick = async () => {
+        if (!confirm("Annuler tous les ajouts publiés après cette version ?")) return;
+        const r = await api(`/admin/apprentissage/retour/${parseInt($("version").value, 10) || 0}`, { method: "POST" });
+        $("res-ver").textContent = `${r.annules} ajout(s) annulé(s).`;
+      };
+    } else if (onglet === "parametres") {
+      const p = await api("/admin/parametres");
+      const v = p.valeurs, d = p.description;
+      const choix = (k, opts) => `<select id="p-${k}">${opts.map(o => `<option ${o === v[k] ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+      c.innerHTML = `<div class="carte"><p class="muted">Réservé à l'administrateur (ADMIN_TOKEN). Les clés d'API restent dans <code>.env</code>.</p>
+        <h3>Langues actives</h3><p class="muted">${esc(d.langues_actives)}</p>
+        ${p.langues.map(l => `<label><input type="checkbox" class="p-lang" value="${l}" ${v.langues_actives.includes(l) ? "checked" : ""}> ${l}</label>`).join(" ")}
+        <h3>Moteurs de voix</h3><p>Reconnaissance : ${choix("stt_provider", ["whisper", "azure", "navigateur"])} <span class="muted">${esc(d.stt_provider)}</span></p>
+        <p>Lecture : ${choix("tts_provider", ["piper", "azure", "navigateur"])} <span class="muted">${esc(d.tts_provider)}</span></p>
+        <h3>Intelligence</h3>
+        <p><label><input type="checkbox" id="p-comprehension_llm" ${v.comprehension_llm ? "checked" : ""}> ${esc(d.comprehension_llm)}</label></p>
+        <p><label><input type="checkbox" id="p-apprentissage_auto" ${v.apprentissage_auto ? "checked" : ""}> ${esc(d.apprentissage_auto)}</label></p>
+        <button class="action" id="enregistrer">Enregistrer</button> <span id="res-par"></span>
+        <h3>Droits d'accès</h3><p class="muted">ADMIN_TOKEN : tout le back-office. AGENT_TOKEN (facultatif, dans .env) : agent de l'AFI — supervision, connaissances, besoins, réclamations, demandes, sans les paramètres.</p></div>`;
+      $("enregistrer").onclick = async () => {
+        const corps = { langues_actives: [...document.querySelectorAll(".p-lang:checked")].map(x => x.value),
+          stt_provider: $("p-stt_provider").value, tts_provider: $("p-tts_provider").value,
+          comprehension_llm: $("p-comprehension_llm").checked, apprentissage_auto: $("p-apprentissage_auto").checked };
+        await api("/admin/parametres", { method: "POST", body: JSON.stringify(corps) });
+        $("res-par").textContent = "Enregistré et appliqué.";
+      };
     } else if (onglet === "erreurs") {
       const es = await api("/admin/erreurs");
       c.innerHTML = es.length ? es.map(e => `<div class="carte"><pre>${esc(e)}</pre></div>`).join("") : '<div class="carte muted">Aucune erreur interne enregistrée.</div>';
@@ -136,7 +210,10 @@ async function afficher() {
     if (!$("message").textContent) $("message").textContent = "Chargement impossible : " + e.message;
   }
 }
-if (jeton()) afficher();
+async function role() {
+  try { const r = await api("/admin/qui"); $("onglet-parametres").hidden = r.role !== "admin"; } catch {}
+}
+if (jeton()) { role(); afficher(); }
 </script>
 </body>
 </html>

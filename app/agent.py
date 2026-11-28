@@ -570,11 +570,13 @@ def demande_acquisition(a: Analyse, v: str) -> Reponse:
     lc = _lot_cible(a)
     zone_id = lc.zone_id if lc else (a.zones[0] if a.zones else None)
     zone = referentiel().zones.get(zone_id) if zone_id else None
+    ctx = getattr(a, "contexte", None)
     d = demandes.enregistrer_brouillon(getattr(a, "session_id", None), a.lang, {
         "lot_id": lc.lot_id if lc else None, "zone_id": zone_id,
         "superficie": (lc.surface if lc and lc.surface else None) or (int(a.surface_m2) if a.surface_m2 else None),
         "secteur": (a.secteur or "").split("/")[-1] or None,
-        "emplois": int(a.emplois) if a.emplois else None, "investissement": a.budget_dt})
+        "emplois": int(a.emplois) if a.emplois else None, "investissement": a.budget_dt},
+        promoteur_id=ctx.promoteur_id if ctx else None)
     if d.get("lot_id") and not lc:
         from app.metier import voisinage as vz
         lc = vz.lot(d["lot_id"])
@@ -706,7 +708,8 @@ def etude_projet(a: Analyse, v: str) -> Reponse:
     btn = _boutons_etude(v)
     cle_btn = btn.get(normalise(a.texte))
     if e is None:
-        e = etude.commencer(sid, v)
+        ctx = getattr(a, "contexte", None)
+        e = etude.commencer(sid, v, promoteur_id=ctx.promoteur_id if ctx else None)
         _completer_etude(e, a)
         entete = [t("et_intro", v)]
     else:
@@ -753,10 +756,76 @@ def suivi_dossier(a: Analyse, v: str) -> Reponse:
     ctx = getattr(a, "contexte", None)
     lignes = [t("suivi_connecte" if ctx and ctx.promoteur_id else "suivi_anonyme", v)]
     sid = getattr(a, "session_id", None)
-    if sid:
-        for d in [d for d in demandes.lister() if d["session_id"] == sid][:3]:
-            lignes.append(t("suivi_demande_ici", v, ref=d["ref"], statut=t("statut_" + d["statut"], v)))
+    # Connecté : toutes ses demandes préparées avec Dalila ; sinon celles de cette conversation.
+    liste = demandes.lister(promoteur_id=ctx.promoteur_id) if ctx and ctx.promoteur_id else \
+        [d for d in demandes.lister() if sid and d["session_id"] == sid]
+    for d in liste[:5]:
+        lignes.append(t("suivi_demande_ici", v, ref=d["ref"], statut=t("statut_" + d["statut"], v)))
+    if ctx and ctx.promoteur_id:
+        lignes.append(_choix(t("choix_reprendre", v)))
     return Reponse("\n".join(lignes), "base")
+
+
+def reprendre_projet(a: Analyse, v: str) -> Reponse:
+    """Promoteur connecté : reprend son projet d'une visite à l'autre (mémoire, étude, demandes) — cas d'usage 10."""
+    from app import demandes, etude, promoteur
+    ctx = getattr(a, "contexte", None)
+    pid = ctx.promoteur_id if ctx else None
+    if not pid:
+        return Reponse(t("reprise_connexion", v) + "\n" + _choix(t("choix_etude", v)), "base")
+    sid = getattr(a, "session_id", None)
+    e = etude.derniere_du_promoteur(pid)
+    if e and e["statut"] == "en_cours" and sid:
+        etude.rattacher(e["ref"], sid)
+        i = etude.prochaine(e)
+        if i is not None:
+            return Reponse(t("reprise_etude_en_cours", v) + "\n\n" + _question_etude(i, v), "base",
+                           action=f"etude:{e['ref']}")
+    mem = promoteur.memoire(pid)
+    lignes = []
+    noms = t("et_champs", v).split("|")
+    projet = [(noms[0], _valeur_etude("secteur", mem.get("secteur"), v)),
+              (noms[2], _valeur_etude("gouvernorats", mem.get("gouvernorats"), v)),
+              (noms[1], _valeur_etude("surface_m2", mem.get("surface_m2"), v)),
+              (noms[3], _valeur_etude("emplois", mem.get("emplois"), v)),
+              (noms[4], _valeur_etude("budget_dt", mem.get("budget_dt"), v))]
+    projet = [(k, val) for k, val in projet if val]
+    if mem.get("lot_id"):
+        from app.metier import voisinage as vz
+        lc = vz.lot(mem["lot_id"])
+        if lc:
+            projet.append((t("dem_champs", v).split("|")[0], f"[[LOT:{lc.lot_id}:Lot {lc.numero}]]"))
+    if projet:
+        lignes += [t("reprise_projet", v)] + [f"- {k} : {val}" for k, val in projet]
+    if e and e["statut"] == "terminee":
+        lignes += ["", t("reprise_etude_finie", v), f"[[PDF:/etude/{e['ref']}.pdf:{t('et_pdf', v)}]]"]
+    for d in demandes.lister(promoteur_id=pid)[:3]:
+        lignes.append(t("suivi_demande_ici", v, ref=d["ref"], statut=t("statut_" + d["statut"], v)))
+    if not lignes:
+        return Reponse(t("reprise_rien", v) + "\n" + _choix(t("choix_etude", v)), "base")
+    lignes.append(_choix(t("choix_demande", v), t("choix_etude", v)))
+    return Reponse("\n".join(lignes), "base")
+
+
+def favoris(a: Analyse, v: str) -> Reponse:
+    """Promoteur connecté : ses lots favoris (identifiants envoyés par Laravel dans contexte.favoris), avec leur état."""
+    from app.metier import voisinage as vz
+    ctx = getattr(a, "contexte", None)
+    ids = list(dict.fromkeys(ctx.favoris))[:10] if ctx and ctx.favoris else []
+    if not ids:
+        return Reponse(t("fav_aucun", v), "base")
+    dispo = {l.id for zz in referentiel().zones.values() for l in zz.lots_disponibles}
+    lignes = [t("fav_liste", v)]
+    for i in ids:
+        lc = vz.lot(i)
+        if not lc:
+            continue
+        zone = referentiel().zones.get(lc.zone_id)
+        surf = f", {nombre(lc.surface, v)} m²" if lc.surface else ""
+        lignes.append(f"- [[LOT:{lc.lot_id}:Lot {lc.numero}]] — {_zone_tag(zone) if zone else lc.zone_id}{surf} — "
+                      + t("fav_dispo" if lc.lot_id in dispo else "fav_pris", v))
+    lignes.append(_choix(t("choix_voisinage", v), t("choix_demande", v)))
+    return Reponse("\n".join(lignes), "lots")
 
 
 def hors_perimetre(a: Analyse, v: str) -> Reponse:
@@ -777,7 +846,8 @@ HANDLERS = {
     "qualification_projet": qualification_projet, "procedure_acquisition": procedure_acquisition,
     "fiche_zone": fiche_zone, "connaissance": connaissance, "hors_perimetre": hors_perimetre,
     "voisinage": voisinage, "demande_acquisition": demande_acquisition, "demande_confirmer": demande_confirmer,
-    "etude_projet": etude_projet, "suivi_dossier": suivi_dossier,
+    "etude_projet": etude_projet, "suivi_dossier": suivi_dossier, "favoris": favoris, "reprendre_projet": reprendre_projet,
+    "service_non_couvert": lambda a, v: Reponse("", "secours"),  # BF24 : texte et contact dans reponse_secours
 }
 
 
@@ -791,7 +861,8 @@ def _index_choix() -> dict[str, tuple[str, dict]]:
                         ("choix_demande", ("demande_acquisition", {})),
                         ("choix_confirmer_demande", ("demande_confirmer", {})),
                         ("choix_voisinage", ("voisinage", {})),
-                        ("choix_etude", ("etude_projet", {}))):
+                        ("choix_etude", ("etude_projet", {})),
+                        ("choix_reprendre", ("reprendre_projet", {}))):
         for txt in M[cle].values():
             idx[normalise(txt)] = action
     for s, noms in SERVICES_NOMS.items():

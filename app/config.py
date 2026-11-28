@@ -53,6 +53,8 @@ class Settings(BaseSettings):
 
     # Apprentissage automatique (BF18, BF19, BNF18).
     apprentissage_auto: bool = True
+    # Jeton de l'agent de l'AFI (supervision, connaissances, besoins) ; ADMIN_TOKEN garde en plus les paramètres.
+    agent_token: str | None = None
     apprentissage_periode_heures: int = 24
     apprentissage_min_sessions: int = 3       # un ajout exige plusieurs conversations distinctes
     apprentissage_part_max_session: float = 0.5  # aucune conversation ne pèse plus de la moitié des preuves

@@ -14,7 +14,7 @@ from app.nlp.normalise import normalise
 
 # Intentions (ordre = priorité de décision)
 INTENTIONS = ["confidentialite", "salutation", "merci", "hors_perimetre", "voisinage", "demande_acquisition",
-              "demande_confirmer", "etude_projet", "suivi_dossier", "contact", "service_afi", "choix_service", "incitations", "reglementation",
+              "demande_confirmer", "etude_projet", "suivi_dossier", "favoris", "service_non_couvert", "reprendre_projet", "contact", "service_afi", "choix_service", "incitations", "reglementation",
               "recherche_proximite", "recherche_terrain", "comparaison", "qualification_projet", "procedure_acquisition",
               "fiche_zone", "connaissance"]
 
@@ -147,6 +147,12 @@ def _decider(e: dict, permissif: bool = False) -> str:
         return "salutation"
     if "Acte/qui_es_tu" in c and not [k for k in c if not k.startswith(("Acte/", "Organisme/AFI", "Theme/presentation"))]:
         return "salutation"  # « Hi! who are you? » : Dalila se présente
+    if "ServiceExterne" in c and not services:
+        return "service_non_couvert"  # BF24 : démarche hors des services de l'AFI → contact, rien d'inventé
+    if "Acte/reprendre" in c:
+        return "reprendre_projet"  # promoteur connecté : reprendre son projet d'une visite à l'autre
+    if "Acte/favoris" in c:
+        return "favoris"  # promoteur connecté : ses lots favoris (contexte.favoris)
     if "Acte/suivi" in c:
         return "suivi_dossier"  # promoteur : état de son dossier (pas d'accès, réponse honnête)
     if "Acte/etude" in c:

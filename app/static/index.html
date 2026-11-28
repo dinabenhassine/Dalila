@@ -170,6 +170,10 @@ async function envoyer(texte, viaMicro) {
   texte = texte.trim();
   if (!texte) { if (viaMicro) silenceConversation(); return; }
   if (viaMicro) silencesConv = 0;
+  // BF13 : « stop », « arrête », « توقف », « barra », « yeter »… dit à voix haute met fin à la conversation vocale
+  if (viaMicro && modeConv && /^\s*(stop+|stopp|arr[eê]te[rz]?|arr[eê]t|fin|halt|yeter|dur|توقف|وقف|يزي|بركة|barra|yezzi|bezzi|baraka)\s*[.!]?\s*$/i.test(texte)) {
+    basculerConversation(false); return;
+  }
   arreterLecture();
   ajouter("user", (viaMicro ? "🎤 " : "") + texte);
   q.value = "";

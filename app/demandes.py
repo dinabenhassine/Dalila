@@ -23,6 +23,7 @@ def _connexion() -> sqlite3.Connection:
         id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE, cree_le TEXT, modifie_le TEXT, statut TEXT NOT NULL,
         session_id TEXT, lang TEXT, lot_id INTEGER, zone_id INTEGER, superficie INTEGER, secteur TEXT,
         emplois INTEGER, investissement REAL, donnees TEXT)""")
+    stockage.ajouter_colonne(con, "demandes", "promoteur_id", "INTEGER")  # promoteur connecté (suivi, reprise)
     return con
 
 
@@ -39,7 +40,7 @@ def brouillon(session_id: str | None) -> dict | None:
     return dict(r) if r else None
 
 
-def enregistrer_brouillon(session_id: str | None, lang: str, champs: dict) -> dict:
+def enregistrer_brouillon(session_id: str | None, lang: str, champs: dict, promoteur_id: int | None = None) -> dict:
     """Crée ou met à jour le brouillon de la conversation : les valeurs nouvelles complètent les anciennes."""
     with _verrou, _connexion() as con:
         ancien = None
@@ -48,16 +49,17 @@ def enregistrer_brouillon(session_id: str | None, lang: str, champs: dict) -> di
                                  "ORDER BY id DESC LIMIT 1", (session_id,)).fetchone()
         if ancien:
             fusion = {k: champs.get(k) if champs.get(k) is not None else ancien[k] for k in CHAMPS}
-            con.execute(f"UPDATE demandes SET {', '.join(f'{k} = ?' for k in CHAMPS)}, lang = ?, modifie_le = ? WHERE id = ?",
-                        (*[fusion[k] for k in CHAMPS], lang, _maintenant(), ancien["id"]))
+            con.execute(f"UPDATE demandes SET {', '.join(f'{k} = ?' for k in CHAMPS)}, lang = ?, modifie_le = ?, "
+                        "promoteur_id = COALESCE(?, promoteur_id) WHERE id = ?",
+                        (*[fusion[k] for k in CHAMPS], lang, _maintenant(), promoteur_id, ancien["id"]))
             rid = ancien["id"]
         else:
             ref = "D" + datetime.now().strftime("%y%m%d") + "-" + secrets.token_hex(2).upper()
             cur = con.execute(
-                f"INSERT INTO demandes (ref, cree_le, modifie_le, statut, session_id, lang, {', '.join(CHAMPS)}, donnees) "
-                f"VALUES (?, ?, ?, 'brouillon', ?, ?, {', '.join('?' for _ in CHAMPS)}, ?)",
+                f"INSERT INTO demandes (ref, cree_le, modifie_le, statut, session_id, lang, {', '.join(CHAMPS)}, donnees, "
+                f"promoteur_id) VALUES (?, ?, ?, 'brouillon', ?, ?, {', '.join('?' for _ in CHAMPS)}, ?, ?)",
                 (ref, _maintenant(), _maintenant(), session_id, lang, *[champs.get(k) for k in CHAMPS],
-                 json.dumps({}, ensure_ascii=False)))
+                 json.dumps({}, ensure_ascii=False), promoteur_id))
             rid = cur.lastrowid
         return dict(con.execute("SELECT * FROM demandes WHERE id = ?", (rid,)).fetchone())
 
@@ -72,10 +74,15 @@ def confirmer(session_id: str | None) -> dict | None:
         return dict(con.execute("SELECT * FROM demandes WHERE id = ?", (r["id"],)).fetchone())
 
 
-def lister(statut: str | None = None) -> list[dict]:
+def lister(statut: str | None = None, promoteur_id: int | None = None) -> list[dict]:
+    conditions, params = [], []
+    if statut:
+        conditions.append("statut = ?"); params.append(statut)
+    if promoteur_id:
+        conditions.append("promoteur_id = ?"); params.append(promoteur_id)
     with _connexion() as con:
-        q = "SELECT * FROM demandes" + (" WHERE statut = ?" if statut else "") + " ORDER BY id DESC"
-        return [dict(r) for r in con.execute(q, (statut,) if statut else ())]
+        q = "SELECT * FROM demandes" + (" WHERE " + " AND ".join(conditions) if conditions else "") + " ORDER BY id DESC"
+        return [dict(r) for r in con.execute(q, params)]
 
 
 def lire(ref: str) -> dict | None:

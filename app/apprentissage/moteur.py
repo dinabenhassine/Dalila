@@ -339,17 +339,39 @@ def executer(depuis_jours: int | None = 30) -> dict:
         _verrou_cycle.release()
 
 
+def ajout_manuel(forme: str, concept: str, exemples: list[str]) -> dict:
+    """Synonyme ajouté par l'agent de l'AFI (UC 13) : mêmes garde-fous que l'apprentissage, sans exiger 3 visiteurs
+    puisqu'un agent l'a décidé ; publié dans une nouvelle version, annulable comme les autres ajouts."""
+    from app.nlp.normalise import normalise
+    c = {"type": "synonyme", "cle": normalise(forme), "cible": concept, "lang": None, "nb_sessions": 0,
+         "preuves": ["agent AFI"], "exemples": exemples or [forme]}
+    if not _verrou_cycle.acquire(timeout=60):
+        return {"publie": False, "motif": "un cycle d'apprentissage est en cours, réessayez"}
+    try:
+        qs = _questions_jeux()
+        reference = _bonnes_reponses(qs)
+        ok, controle = controler(c, reference, qs)
+        if not ok and controle.get("motif") == "aucun gain sur les questions du groupe":
+            ok = True  # exemple facultatif : l'agent n'a pas à prouver un gain, seulement l'absence de régression
+        if ok:
+            version = registre.prochaine_version()
+            c["id"] = registre.enregistrer(c, "publie", controle, version)
+            registre.appliquer()
+            return {"publie": True, "id": c["id"], "version": version}
+        registre.enregistrer(c, "rejete", controle, None)
+        return {"publie": False, "motif": controle.get("motif")}
+    finally:
+        _verrou_cycle.release()
+
+
 def demarrer_auto() -> None:
     """Tâche de fond : un cycle par période (24 h par défaut), le premier une heure après le démarrage."""
-    s = get_settings()
-    if not s.apprentissage_auto:
-        return
-
     def boucle():
         time.sleep(3600)
         while True:
             try:
-                executer()
+                if get_settings().apprentissage_auto:  # peut être coupé depuis le back-office (Paramètres)
+                    executer()
             except Exception:
                 log.exception("Cycle d'apprentissage interrompu")
             time.sleep(max(1, s.apprentissage_periode_heures) * 3600)

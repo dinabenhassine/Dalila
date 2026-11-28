@@ -34,6 +34,8 @@ app.add_middleware(
 def _prechauffer() -> None:
     """Charge le référentiel et les index en mémoire au démarrage : les questions n'attendent jamais un chargement."""
     sources.synchroniser_configuration()
+    from app import parametres
+    parametres.charger()  # choix de l'administrateur (back-office > Paramètres) par-dessus .env
     if db.ping():
         prechauffer()
     if get_settings().sources_lecture_auto:
@@ -111,9 +113,10 @@ def reclamation(req: ReclamationRequest) -> dict:
 
 
 # ------------------------------------------------------------------ back-office : sources (BF15, CU14)
-def _admin(jeton: str | None) -> None:
-    """Jeton comparé en temps constant ; adresse bloquée après 10 échecs (app/securite.py)."""
-    verifier_admin(jeton)
+def _admin(jeton: str | None, role: str = "agent") -> str:
+    """Jeton comparé en temps constant ; adresse bloquée après 10 échecs (app/securite.py).
+    role="agent" : ADMIN_TOKEN ou AGENT_TOKEN ; role="admin" : ADMIN_TOKEN seulement (paramètres de l'agent)."""
+    return verifier_admin(jeton, role=role)
 
 
 @app.get("/admin/sources")
@@ -223,6 +226,72 @@ def admin_apprentissage_retour(version: int, x_admin_token: str | None = Header(
     _admin(x_admin_token)
     from app.apprentissage import registre
     return {"annules": registre.retour_version(version)}
+
+
+@app.get("/admin/qui")
+def admin_qui(x_admin_token: str | None = Header(default=None)) -> dict:
+    """Rôle du jeton (le back-office masque l'onglet Paramètres à l'agent de l'AFI)."""
+    return {"role": _admin(x_admin_token)}
+
+
+@app.get("/admin/besoins")
+def admin_besoins(x_admin_token: str | None = Header(default=None), jours: int = 30) -> dict:
+    """Conversations analysées : profil, intention, stade du projet, sentiment, questions sans réponse (UC 15)."""
+    _admin(x_admin_token)
+    from app import besoins
+    return besoins.analyser(max(1, min(jours, 365)))
+
+
+@app.get("/admin/parametres")
+def admin_parametres(x_admin_token: str | None = Header(default=None)) -> dict:
+    _admin(x_admin_token, role="admin")
+    from app import parametres
+    return {"valeurs": parametres.lire(), "description": {k: d for k, (_, d) in parametres.MODIFIABLES.items()},
+            "langues": list(parametres.LANGUES)}
+
+
+@app.post("/admin/parametres")
+def admin_parametres_modifier(corps: dict, x_admin_token: str | None = Header(default=None)) -> dict:
+    """Moteurs de voix, langues actives, compréhension par Gemini, apprentissage : sans modifier le code (UC 16)."""
+    _admin(x_admin_token, role="admin")
+    from app import parametres
+    try:
+        return {"valeurs": parametres.modifier(corps)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/admin/synonymes")
+def admin_synonyme(corps: dict, x_admin_token: str | None = Header(default=None)) -> dict:
+    """L'agent de l'AFI ajoute un synonyme (forme → concept) ; même contrôle automatique que l'apprentissage
+    (concept existant, pas de chiffre, jeu de test rejoué sans perte), publié dans une nouvelle version annulable."""
+    _admin(x_admin_token)
+    from app.apprentissage import moteur
+    forme, concept = str(corps.get("forme", "")).strip(), str(corps.get("concept", "")).strip()
+    if not forme or not concept:
+        raise HTTPException(400, "forme et concept obligatoires")
+    return moteur.ajout_manuel(forme, concept, [str(x) for x in corps.get("exemples", [])][:10])
+
+
+@app.get("/admin/concepts")
+def admin_concepts(x_admin_token: str | None = Header(default=None)) -> list[dict]:
+    """Concepts de l'ontologie et leurs formes (lexique + ajouts appris), pour choisir la cible d'un synonyme."""
+    _admin(x_admin_token)
+    from app.apprentissage import registre
+    from app.nlp.lexique import CONCEPTS
+    appris = registre.formes_apprises()
+    return [{"concept": c, "formes": len(f), "apprises": appris.get(c, [])} for c, f in sorted(CONCEPTS.items())]
+
+
+@app.post("/admin/connaissances/recharger")
+def admin_connaissances_recharger(x_admin_token: str | None = Header(default=None)) -> dict:
+    """Après un ajout, une modification ou une désactivation dans chatbot_connaissances (back-office Laravel) :
+    recharge l'index BM25, les vecteurs et l'ontologie, sans redémarrer."""
+    _admin(x_admin_token)
+    from app.apprentissage import registre
+    from app.metier.recherche_texte import index_connaissances
+    registre.appliquer()
+    return {"connaissances_actives": len(index_connaissances().docs)}
 
 
 @app.get("/etude/{ref}.pdf", include_in_schema=False)

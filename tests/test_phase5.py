@@ -155,3 +155,11 @@ def test_suivi_dossier_honnete(base_isolee):
     assert r.intention == "suivi_dossier" and "pas accès" in r.message
     r = Conversation(contexte={"promoteur_id": 7}).dire("what is the status of my application?")
     assert r.intention == "suivi_dossier" and "logged in" in r.message
+
+
+def test_favoris_du_promoteur(base_isolee):
+    lid = next(iter(_dispo()))
+    r = Conversation(contexte={"promoteur_id": 7, "favoris": [lid]}).dire("mes favoris")
+    assert r.intention == "favoris" and f"[[LOT:{lid}:" in r.message and "disponible" in r.message
+    r = Conversation().dire("show my favourites")
+    assert r.intention == "favoris" and "no favourite" in r.message

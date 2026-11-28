@@ -36,6 +36,7 @@ def _connexion() -> sqlite3.Connection:
     con.execute("""CREATE TABLE IF NOT EXISTS etudes (
         id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE, session_id TEXT, lang TEXT, cree_le TEXT,
         etape INTEGER NOT NULL, statut TEXT NOT NULL, reponses TEXT NOT NULL, synthese TEXT)""")
+    stockage.ajouter_colonne(con, "etudes", "promoteur_id", "INTEGER")
     return con
 
 
@@ -52,14 +53,15 @@ def en_cours(session_id: str | None) -> dict | None:
     return d
 
 
-def commencer(session_id: str | None, lang: str, reponses: dict | None = None) -> dict:
+def commencer(session_id: str | None, lang: str, reponses: dict | None = None, promoteur_id: int | None = None) -> dict:
     with _verrou, _connexion() as con:
         if session_id:
             con.execute("UPDATE etudes SET statut = 'abandonnee' WHERE session_id = ? AND statut = 'en_cours'", (session_id,))
         ref = "E" + datetime.now().strftime("%y%m%d") + "-" + secrets.token_hex(3).upper()
-        con.execute("INSERT INTO etudes (ref, session_id, lang, cree_le, etape, statut, reponses) VALUES (?, ?, ?, ?, 0, 'en_cours', ?)",
+        con.execute("INSERT INTO etudes (ref, session_id, lang, cree_le, etape, statut, reponses, promoteur_id) "
+                    "VALUES (?, ?, ?, ?, 0, 'en_cours', ?, ?)",
                     (ref, session_id, lang, datetime.now().isoformat(timespec="seconds"),
-                     json.dumps(reponses or {}, ensure_ascii=False)))
+                     json.dumps(reponses or {}, ensure_ascii=False), promoteur_id))
     return en_cours(session_id) if session_id else {"ref": ref, "etape": 0, "reponses": reponses or {}, "lang": lang}
 
 
@@ -79,6 +81,28 @@ def lire(ref: str) -> dict | None:
     d = dict(r)
     d["reponses"] = json.loads(d["reponses"])
     return d
+
+
+def derniere_du_promoteur(promoteur_id: int | None) -> dict | None:
+    """Dernière étude (en cours ou terminée) d'un promoteur connecté, quelle que soit la conversation."""
+    if not promoteur_id:
+        return None
+    with _connexion() as con:
+        r = con.execute("SELECT * FROM etudes WHERE promoteur_id = ? AND statut IN ('en_cours', 'terminee') "
+                        "ORDER BY id DESC LIMIT 1", (promoteur_id,)).fetchone()
+    if not r:
+        return None
+    d = dict(r)
+    d["reponses"] = json.loads(d["reponses"])
+    return d
+
+
+def rattacher(ref: str, session_id: str) -> None:
+    """Reprendre une étude en cours dans une nouvelle conversation du même promoteur."""
+    with _verrou, _connexion() as con:
+        con.execute("UPDATE etudes SET statut = 'abandonnee' WHERE session_id = ? AND statut = 'en_cours' AND ref != ?",
+                    (session_id, ref))
+        con.execute("UPDATE etudes SET session_id = ? WHERE ref = ?", (session_id, ref))
 
 
 def prochaine(e: dict) -> int | None:

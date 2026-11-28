@@ -155,7 +155,7 @@ Le champ `action` peut déclencher une action de la carte :
 | `ouvrir_demande:D261127-87AC` | ouvrir le **formulaire officiel** de demande d'acquisition prérempli avec la demande `GET /admin/demandes` correspondante (lot, zone, superficie, activité, emplois, investissement) ; le promoteur complète identité et pièces et valide lui-même ; passer ensuite la demande en `transmise` (`POST /admin/demandes/{ref}` `{"statut": "transmise"}`) |
 | `etude:E…` / `etude_terminee:E…` | étude de projet en cours / terminée ; le PDF est servi par Dalila à `/etude/<ref>.pdf` (relayer cette route) |
 
-**Promoteur connecté** : envoyer `contexte.promoteur_id` (jamais de données de dossier). Dalila ne lit pas les dossiers :
+**Promoteur connecté** : envoyer `contexte.promoteur_id` et `contexte.favoris` (identifiants des lots favoris ; « mes favoris » les liste avec leur disponibilité), jamais de données de dossier. Dalila ne lit pas les dossiers :
 à « où en est mon dossier ? », elle renvoie vers « Mes dossiers » de l'espace promoteur. **Lot sélectionné** : envoyer
 `contexte.lot_id` ; « qui sont les voisins ? » et « préparer ma demande » s'appliquent alors à ce lot.
 Le JavaScript de `app/static/index.html` (fonction `rendre`) fait exactement ces remplacements : à reprendre tel quel.
@@ -186,3 +186,16 @@ $reclamations = $admin->get('/admin/reclamations', ['statut' => 'nouvelle'])->js
 ```
 
 En attendant l'intégration, la page autonome `https://<serveur>/admin` offre les mêmes écrans.
+
+## 5. API d'administration ajoutée (cahier §V, cas 13, 15, 16)
+
+| Route | Rôle | Usage |
+|---|---|---|
+| `GET /admin/besoins?jours=30` | agent | conversations analysées : profil, intention, stade, sentiment, projet, questions sans réponse |
+| `GET /admin/demandes`, `POST /admin/demandes/{ref}` | agent | demandes préremplies ; passer en `transmise` ou `annulee` |
+| `GET /admin/concepts`, `POST /admin/synonymes` | agent | ajouter un synonyme contrôlé et versionné |
+| `POST /admin/connaissances/recharger` | agent | après un changement dans `chatbot_connaissances` |
+| `GET/POST /admin/parametres` | admin | langues actives, moteurs de voix, Gemini, apprentissage automatique |
+| `GET /admin/qui` | — | rôle du jeton (`admin` ou `agent`) |
+
+Rôles : `ADMIN_TOKEN` donne tout ; `AGENT_TOKEN` (facultatif) donne tout sauf les paramètres.

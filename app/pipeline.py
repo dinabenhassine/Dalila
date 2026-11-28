@@ -54,8 +54,12 @@ def reponse_secours(lang: str, script: str | None = None, intention: str | None 
     lang = lang if lang in ("fr", "en", "ar", "tn", "dz", "ly", "de", "tr") else "fr"
     script = script or _SCRIPT_PAR_LANG.get(lang, "latin")
     v = variante(lang, script)
-    table = _HORS_SUJET if intention == "hors_perimetre" else _SECOURS
-    texte = table.get(v, table[lang])
+    if intention == "service_non_couvert":  # BF24 : service hors liste → contact AFI, sans démarche inventée
+        from app.redaction.textes import t
+        texte = t("service_non_couvert", v)
+    else:
+        table = _HORS_SUJET if intention == "hors_perimetre" else _SECOURS
+        texte = table.get(v, table[lang])
     return ChatResponse(message=f"{texte}\n{get_settings().afi_contact}", lang=lang, script=script,
                         source="secours", intention=intention)
 
@@ -87,6 +91,10 @@ def traiter(req: ChatRequest) -> ChatResponse:
         # Contexte de la conversation pour les outils qui en ont besoin (lot choisi sur la carte, brouillon de demande).
         a.session_id, a.contexte, a.historique = req.session_id, req.contexte, historique
         v = variante(a.lang, a.script)
+        from app.parametres import langue_active
+        if not langue_active(a.lang):  # langue désactivée dans le back-office : réponse en français
+            a.detection = Detection("fr", "latin", 1.0)
+            v = "fr"
         kwargs = {}
         choix = agent.action_choix(req.message)
         if req.session_id and (not choix or choix[0] == "peu_importe"):
@@ -131,6 +139,9 @@ def traiter(req: ChatRequest) -> ChatResponse:
                 elif d["intention"] == "hors_perimetre":
                     rep = rep_llm
         ref = rep.ref
+        if req.contexte and req.contexte.promoteur_id:  # mémoire du projet du promoteur connecté (F03)
+            from app import promoteur
+            promoteur.retenir(req.contexte.promoteur_id, a)
         if rep.source == "secours" or not rep.message:
             sortie = reponse_secours(a.lang, a.script, a.intention)
         else:
@@ -147,6 +158,8 @@ def traiter(req: ChatRequest) -> ChatResponse:
 
 def _a_reformuler(a, rep) -> bool:
     """Réponse de secours, ou « hors périmètre » sans sujet manifestement étranger (météo, sport…)."""
+    if a.intention == "service_non_couvert":
+        return False
     if rep.source == "secours" or not rep.message:
         return "HorsSujet" not in a.concepts
     return False

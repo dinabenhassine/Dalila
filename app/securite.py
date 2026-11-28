@@ -65,8 +65,13 @@ def reinitialiser() -> None:
         _echecs_admin.clear()
 
 
-def verifier_admin(jeton: str | None, cle_ip: str | None = None) -> None:
+def verifier_admin(jeton: str | None, cle_ip: str | None = None, role: str = "agent") -> str:
+    """Droits d'accès : ADMIN_TOKEN donne tout ; AGENT_TOKEN (facultatif) donne la supervision à l'agent de l'AFI
+    (journal, apprentissage, connaissances, besoins, réclamations, demandes) mais pas les paramètres de l'agent."""
     cle_ip = cle_ip or ip_courante.get()
+    agent = get_settings().agent_token or ""
+    if role == "agent" and jeton and len(agent) >= JETON_MIN and hmac.compare_digest(jeton.encode(), agent.encode()):
+        return "agent"
     attendu = get_settings().admin_token or ""
     if not attendu:
         raise HTTPException(503, "Administration désactivée : définir ADMIN_TOKEN dans .env")
@@ -83,6 +88,7 @@ def verifier_admin(jeton: str | None, cle_ip: str | None = None) -> None:
         with _verrou:
             _echecs_admin[cle_ip].append(t)
         raise HTTPException(401, "Jeton d'administration invalide")
+    return "admin"
 
 
 def _csp() -> str:
