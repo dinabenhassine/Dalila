@@ -143,8 +143,10 @@ def test_script_de_la_page_sans_erreur_de_syntaxe(tmp_path):
     if not node:
         pytest.skip("node absent")
     page = (Path(__file__).parents[1] / "app" / "static" / "index.html").read_text(encoding="utf-8")
-    script = re.search(r"<script>(.*)</script>", page, re.S).group(1)
-    f = tmp_path / "page.js"
-    f.write_text(script, encoding="utf-8")
-    r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr[:500]
+    scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
+    assert scripts
+    for i, script in enumerate(scripts):
+        f = tmp_path / f"page{i}.js"
+        f.write_text(script, encoding="utf-8")
+        r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr[:500]

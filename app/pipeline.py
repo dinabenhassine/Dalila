@@ -8,6 +8,7 @@ Règle de robustesse (BNF4) : si une étape échoue, on répond quand même en t
 avec le contact de l'AFI, jamais avec un message d'erreur brut.
 """
 import logging
+import re
 import time
 
 from app import agent, journal
@@ -49,6 +50,36 @@ _HORS_SUJET = {
 }
 _SCRIPT_PAR_LANG = {"ar": "arabe", "tn": "arabe", "dz": "arabe", "ly": "arabe"}
 
+# Appels d'offres / marchés publics de l'AFI : sujet interne, traité par un autre agent réservé aux agents de l'AFI.
+# Dalila (visiteurs, investisseurs, promoteurs) n'en donne aucune donnée : elle oriente le fournisseur vers TUNEPS.
+_APPELS_OFFRES = re.compile(
+    r"appels? d'?offres?|march(e|é)s? publics?|\btuneps\b|soumissionn|soumettre une offre|avenant|penalit(e|é)s? de retard|"
+    r"cahier des charges (du|d'un) march|commission des march|passation|march(e|é)s? (les plus )?critiques?|(pr(e|é)parer|lancer) (ce|un|le) march(e|é)\b|"
+    r"public procurement|\btenders?\b|call for (tenders|bids)|\bbidd(ing|er)|ausschreibung|ihale|"
+    r"صفق|طلبات? (ال)?عروض|الشراءات العمومية|تونبس|\bsafa9a|\bsafqa", re.I)
+_REPONSE_APPELS_OFFRES = {
+    "fr": "Je suis Dalila, l'assistante des investisseurs et des promoteurs de l'AFI : je ne traite pas les marchés publics "
+          "de l'Agence. Les appels d'offres de l'AFI sont publiés sur la plateforme nationale TUNEPS (www.tuneps.tn), où "
+          "les entreprises consultent les dossiers et déposent leurs offres. Pour toute autre question :",
+    "en": "I'm Dalila, AFI's assistant for investors and developers: I don't handle the Agency's public procurement. AFI's "
+          "calls for tenders are published on the national TUNEPS platform (www.tuneps.tn), where companies can download "
+          "the documents and submit bids. For anything else:",
+    "de": "Ich bin Dalila, die Assistentin der AFI für Investoren und Projektträger: Öffentliche Aufträge der Agentur "
+          "bearbeite ich nicht. Die Ausschreibungen der AFI werden auf der nationalen Plattform TUNEPS (www.tuneps.tn) "
+          "veröffentlicht. Für alles andere:",
+    "tr": "Ben AFI'nin yatırımcı ve proje sahiplerine yönelik asistanı Dalila'yım: Ajansın kamu ihalelerini ele almıyorum. "
+          "AFI ihaleleri ulusal TUNEPS platformunda (www.tuneps.tn) yayımlanır. Diğer talepleriniz için:",
+    "ar": "أنا دليلة، مساعدة المستثمرين والباعثين لدى الوكالة العقارية الصناعية، ولا أتولى الصفقات العمومية للوكالة. "
+          "تُنشر طلبات العروض الخاصة بالوكالة على المنظومة الوطنية للشراء العمومي تونبس (www.tuneps.tn) حيث تطّلع "
+          "المؤسسات على الملفات وتودع عروضها. لأي استفسار آخر:",
+    "tn": "أنا دليلة، نعاون المستثمرين والباعثين متاع الوكالة العقارية الصناعية، وما نتعاملش مع الصفقات العمومية متاع "
+          "الوكالة. طلبات العروض متاع الوكالة تتنشر على منظومة تونبس (www.tuneps.tn) وغادي تلقى الملفات وتحط عرضك. "
+          "لأي حاجة أخرى:",
+    "tn_az": "Ena Dalila, n3awen el mostathmrin wel ba3thin mta3 el AFI, w ma nets3amel ch m3a es-safa9at el 3moumiya mta3 "
+             "el wekala. Talabat el 3roudh mta3 el AFI tetnchar 3la TUNEPS (www.tuneps.tn), ghadi tal9a el melaffet w t7ot "
+             "3ardhek. L ay 7aja o5ra:",
+}
+
 
 def reponse_secours(lang: str, script: str | None = None, intention: str | None = None) -> ChatResponse:
     lang = lang if lang in ("fr", "en", "ar", "tn", "dz", "ly", "de", "tr") else "fr"
@@ -76,6 +107,18 @@ def prechauffer() -> None:
     sens.index("connaissances", lambda: index_connaissances().docs)  # vecteurs (calculés une fois, puis lus sur disque)
     sens.index("sources", lambda: index_sources().docs)
     sens.index("cahiers", lambda: index_cahiers().docs)
+    # Liste des modèles Gemini chargée en arrière-plan : la première question confiée à Gemini n'attend pas cet appel.
+    import threading
+    from app import llm
+    if llm.disponible():
+        threading.Thread(target=lambda: _silencieux(llm._liste_modeles), daemon=True).start()
+
+
+def _silencieux(f) -> None:
+    try:
+        f()
+    except Exception:  # réseau absent : on retentera à la première question
+        log.info("Préchargement de la liste des modèles Gemini impossible")
 
 
 def traiter(req: ChatRequest) -> ChatResponse:
@@ -87,6 +130,16 @@ def traiter(req: ChatRequest) -> ChatResponse:
     t0 = time.perf_counter()
     historique = [h.model_dump() for h in req.history]
     try:
+        if _APPELS_OFFRES.search(req.message):
+            # Marchés publics internes de l'AFI : hors du rôle de Dalila, aucune donnée interne communiquée.
+            det = detecter(req.message, req.lang)
+            v = variante(det.lang, det.script)
+            from app.redaction.textes import _repli
+            texte = next((_REPONSE_APPELS_OFFRES[x] for x in _repli(v) if x in _REPONSE_APPELS_OFFRES),
+                         _REPONSE_APPELS_OFFRES["fr"])
+            sortie = ChatResponse(message=f"{texte}\n{get_settings().afi_contact}", lang=det.lang, script=det.script,
+                                  source="secours", intention="marches_publics_hors_role")
+            return _journaliser(req, sortie, t0)
         a = analyser(req.message, historique, req.lang)
         # Contexte de la conversation pour les outils qui en ont besoin (lot choisi sur la carte, brouillon de demande).
         a.session_id, a.contexte, a.historique = req.session_id, req.contexte, historique
@@ -145,8 +198,9 @@ def traiter(req: ChatRequest) -> ChatResponse:
         if rep.source == "secours" or not rep.message:
             sortie = reponse_secours(a.lang, a.script, a.intention)
         else:
-            sortie = ChatResponse(message=rep.message, lang=a.lang, script=a.script, source=rep.source,
-                                  action=rep.action, intention=a.intention, ref=rep.ref)
+            from app.redaction.format import adapter  # « sous forme de tableau », « en bref » : la forme suit la demande
+            sortie = ChatResponse(message=adapter(rep.message, req.message), lang=a.lang, script=a.script,
+                                  source=rep.source, action=rep.action, intention=a.intention, ref=rep.ref)
         if req.voix:
             sortie.lecture = _lecture(sortie, a, handler, kwargs)
     except Exception:  # BNF4 : aucune panne ne doit bloquer une réponse en texte

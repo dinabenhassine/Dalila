@@ -161,7 +161,70 @@ def _ligne_lot(r, a: Analyse, v: str) -> str:
             f"({_gouv(r.zone, v)}) — {_prix(r.zone, v)}{extra}")
 
 
+_COMPRIS = {
+    "fr": ("J'ai compris : vous cherchez un terrain industriel{lieu}. Pour vous proposer le lot le plus adapté, précisez {manque}.",
+           "la superficie souhaitée", "l'activité du projet", " et "),
+    "en": ("Understood: you are looking for industrial land{lieu}. To suggest the best plot, please specify {manque}.",
+           "the plot size", "the activity", " and "),
+    "de": ("Verstanden: Sie suchen ein Industriegrundstück{lieu}. Für den passenden Vorschlag nennen Sie bitte {manque}.",
+           "die gewünschte Fläche", "die Tätigkeit", " und "),
+    "tr": ("Anladım: sanayi arsası arıyorsunuz{lieu}. En uygun arsayı önermem için {manque} belirtin.",
+           "istenen alanı", "faaliyet türünü", " ve "),
+    "ar": ("فهمت: تبحث عن أرض صناعية{lieu}. لاقتراح المقسم الأنسب، حدّد {manque}.", "المساحة المطلوبة", "نوع النشاط", " و"),
+    "tn": ("فهمتك: تلوّج على أرض صناعية{lieu}. باش نقترحلك المقسم الأنسب، قلّي {manque}.", "المساحة اللي تحب عليها",
+           "النشاط متاع المشروع", " و"),
+    "tn_az": ("Fhemtek: tlawej 3la ardh sina3iya{lieu}. Bech n9ter7elek el ma9sem el ansab, 9olli {manque}.",
+              "el mesa7a elli t7eb 3liha", "e-nachat mta3 el machrou3", " w "),
+}
+
+
+def _compris(a: Analyse, v: str) -> str | None:
+    """Reformule la demande et nomme les informations manquantes (superficie, activité) — compréhension de l'intention."""
+    manque_s, manque_a = not a.surface_m2, not a.secteur
+    if not (manque_s or manque_a):
+        return None
+    from app.redaction.textes import _repli
+    gabarit = next((_COMPRIS[x] for x in _repli(v) if x in _COMPRIS), _COMPRIS["fr"])
+    phrase, mot_s, mot_a, et = gabarit
+    manque = et.join(m for m, ok in ((mot_s, manque_s), (mot_a, manque_a)) if ok)
+    lieu = _lieu_texte(a, v) if (a.gouvernorats or a.zones) else ""
+    return phrase.format(lieu=f" — {lieu}" if lieu else "", manque=manque)
+
+
+_NOTE = {"fr": "✔️ C'est noté : {nouveau} au lieu de {ancien}.", "en": "✔️ Noted: {nouveau} instead of {ancien}.",
+         "de": "✔️ Notiert: {nouveau} statt {ancien}.", "tr": "✔️ Not edildi: {ancien} yerine {nouveau}.",
+         "ar": "✔️ تم: {nouveau} بدلا من {ancien}.", "tn": "✔️ مريقل: {nouveau} في بلاصة {ancien}.",
+         "tn_az": "✔️ Mrigel: {nouveau} fi blaset {ancien}."}
+
+
+def _correction(a: Analyse, v: str) -> str | None:
+    """Le visiteur change la superficie ou le lieu demandés : on le confirme explicitement (fluidité)."""
+    from app.nlp.comprehension import extraire
+    from app.redaction.textes import _repli
+    precedents = [m["content"] for m in (getattr(a, "historique", None) or []) if m.get("role") == "user"][-4:]
+    if not precedents:
+        return None
+    passe = [extraire(x, a.lang) for x in reversed(precedents)]
+    gabarit = next((_NOTE[x] for x in _repli(v) if x in _NOTE), _NOTE["fr"])
+    ancienne_s = next((e["surface_m2"] for e in passe if e.get("surface_m2")), None)
+    if a.surface_m2 and "surface_m2" not in a.depuis_contexte and ancienne_s and ancienne_s != a.surface_m2:
+        return gabarit.format(nouveau=f"{nombre(a.surface_m2, v)} m²", ancien=f"{nombre(ancienne_s, v)} m²")
+    ancien_g = next((e["gouvernorats"] for e in passe if e.get("gouvernorats")), None)
+    if a.gouvernorats and "gouvernorats" not in a.depuis_contexte and ancien_g and set(ancien_g) != set(a.gouvernorats):
+        noms = lambda ids: ", ".join(GOUVERNORATS.get(g, ("?", "?"))[1 if v in ("ar", "tn", "dz", "ly") else 0] for g in ids)  # noqa: E731
+        return gabarit.format(nouveau=noms(a.gouvernorats), ancien=noms(ancien_g))
+    return None
+
+
 def _fin_recherche(lignes: list[str], res: list, a: Analyse, v: str) -> Reponse:
+    note = _correction(a, v)
+    deja = any("J'ai compris" in m.get("content", "") or "Understood:" in m.get("content", "") or "فهمت" in m.get("content", "")
+               or "Fhemtek" in m.get("content", "") or "Verstanden:" in m.get("content", "") or "Anladım" in m.get("content", "")
+               for m in (getattr(a, "historique", None) or []) if m.get("role") == "assistant")
+    compris = None if deja else _compris(a, v)  # la reformulation n'est faite qu'une fois par conversation
+    for x in (compris, note):
+        if x:
+            lignes.insert(0, x + "\n")
     zones = list(dict.fromkeys(r.zone.id for r in res))
     dr = [referentiel().zones[z] for z in zones if referentiel().zones[z].dev_regional]
     if dr:
@@ -351,6 +414,8 @@ def qualification_projet(a: Analyse, v: str) -> Reponse:
 def _type_zone(a: Analyse) -> str | None:
     if "developpement_regional" in a.themes:
         return "dr"
+    if "littoral" in a.themes:
+        return "littoral"
     zones = outils.zones_ciblees(a.gouvernorats, a.zones) if (a.gouvernorats or a.zones) else []
     if not zones:
         return None
@@ -368,6 +433,32 @@ def _delais(type_zone: str | None, v: str) -> str:
     l.append("- " + t("delais_suite", v, cloture=d["cloture_mois"], construction=d["construction_mois"],
                       production=d["production_ans"]))
     return "\n".join(l)
+
+
+# Boutons « type de zone » : les pièces et délais diffèrent ; un clic n'affiche que la liste utile.
+_CHOIX_ZONE = {
+    "dr": {"fr": "Zone de développement régional", "en": "Regional development zone", "de": "Regionale Entwicklungszone",
+           "tr": "Bölgesel kalkınma bölgesi", "ar": "منطقة تنمية جهوية", "tn": "منطقة تنمية جهوية",
+           "tn_az": "Mante9a tanmiya jihawiya"},
+    "littoral": {"fr": "Zone littorale ou Grand Tunis", "en": "Coastal zone or Greater Tunis", "de": "Küstenzone oder Groß-Tunis",
+                 "tr": "Kıyı bölgesi veya Büyük Tunus", "ar": "منطقة ساحلية أو تونس الكبرى", "tn": "منطقة ساحلية ولا تونس الكبرى",
+                 "tn_az": "Mante9a sa7iliya walla Tounes el kobra"},
+}
+_QUEL_TYPE = {
+    "fr": "Les pièces et les délais dépendent du type de zone. Pour n'afficher que la liste utile, où se situe votre projet ? "
+          "Voici en attendant les deux listes officielles :",
+    "en": "Documents and deadlines depend on the type of zone. Where is your project? Meanwhile, here are both official lists:",
+    "de": "Unterlagen und Fristen hängen von der Art der Zone ab. Wo liegt Ihr Projekt? Hier vorerst beide offiziellen Listen:",
+    "tr": "Belgeler ve süreler bölge türüne bağlıdır. Projeniz nerede? Şimdilik iki resmî liste:",
+    "ar": "تختلف الوثائق والآجال حسب نوع المنطقة. أين يقع مشروعك؟ في الأثناء، هذه القائمتان الرسميتان:",
+    "tn": "الوثائق والآجال يتبدلو حسب نوع المنطقة. وين باش يكون مشروعك؟ هاو القائمتين الرسميين في الأثناء:",
+    "tn_az": "El watha2e9 wel ajel yetbadlou 7asb naw3 el mante9a. Win bech ykoun machrou3ek? Hethom el 9a2imtin er-rasmiyin:",
+}
+
+
+def _libelle_zone(type_: str, v: str) -> str:
+    from app.redaction.textes import _repli
+    return next((_CHOIX_ZONE[type_][x] for x in _repli(v) if x in _CHOIX_ZONE[type_]), _CHOIX_ZONE[type_]["fr"])
 
 
 def procedure_acquisition(a: Analyse, v: str) -> Reponse:
@@ -391,6 +482,11 @@ def procedure_acquisition(a: Analyse, v: str) -> Reponse:
     if "delais" in themes or "etapes" in themes or not blocs:
         blocs.append(_delais(type_zone, v))
     blocs.append(t("fait_foi", v))
+    if type_zone is None and len(set(choix_ids)) > 1:
+        # Deux listes faute de lieu : on le dit d'abord, et deux boutons ne gardent ensuite que la liste utile.
+        from app.redaction.textes import _repli
+        blocs.insert(0, next((_QUEL_TYPE[x] for x in _repli(v) if x in _QUEL_TYPE), _QUEL_TYPE["fr"]))
+        blocs.append(_choix(_libelle_zone("dr", v), _libelle_zone("littoral", v)))
     return Reponse("\n\n".join(blocs), "connaissance", faits=faits, ref=f"K{choix_ids[0]}" if choix_ids else None)
 
 
@@ -466,15 +562,41 @@ def reglementation(a: Analyse, v: str) -> Reponse:
     return Reponse("\n\n".join(blocs), "connaissance", faits=faits, ref=ref)
 
 
+# Questions sur une personne (« qui est le directeur… », « comment s'appelle le ministre ») : Dalila n'a pas ces
+# informations ; mieux vaut le dire et donner le contact que servir une fiche sans rapport.
+_PERSONNE = re.compile(r"\bqui est (le|la|l')\s*(directeur|directrice|pdg|ministre|pr[ée]sident|responsable|chef|gouverneur)|"
+                       r"comment s'?appelle|\bnom (du|de la|de l')\s*(directeur|directrice|pdg|ministre|pr[ée]sident|responsable)|"
+                       r"\bwho is the (director|ceo|minister|president|head)|من هو (المدير|الرئيس|الوزير)", re.I)
+_MOTS_VIDES = {"pour", "avec", "dans", "comment", "quel", "quelle", "quels", "quelles", "est", "sont", "faire", "faut",
+               "plus", "moins", "tout", "tous", "cette", "votre", "notre", "mes", "vos", "nous", "vous", "elle", "elles",
+               "afin", "entre", "chez", "sans", "sous", "leur", "leurs", "aussi", "bien", "tres", "peut", "peux", "veux",
+               "voudrais", "donne", "donner", "prepare", "presente", "agence", "afi", "general", "generale"}
+
+
+def _sens_plausible(question: str, doc_texte: str, score: float) -> bool:
+    """Garde-fou de la recherche par le sens pour une question en français : près du seuil, au moins un mot
+    porteur de sens de la question doit figurer dans la fiche (sinon c'est un faux ami)."""
+    if score >= 0.65:
+        return True
+    mots = {m for m in re.findall(r"[a-z]{4,}", normalise(question)) if m not in _MOTS_VIDES}
+    texte = normalise(doc_texte)
+    return any(m[:6] in texte for m in mots)
+
+
 def connaissance(a: Analyse, v: str) -> Reponse:
+    if _PERSONNE.search(a.texte):
+        return Reponse("", "secours")
     # « Banque » ne s'étend vers l'hypothèque que pour une demande de document (traitée par choix_service).
     requete = " ".join(EXPANSION_FR[c] for c in a.concepts if c in EXPANSION_FR and c != "Banque")
     if a.lang == "fr" or (a.script == "latin" and a.lang == "en" and not requete):
         requete = (requete + " " + a.texte).strip()
     # Par le sens (BF17) : la question brute dans sa langue ; pour l'arabizi, que le modèle lit mal, les concepts.
     question_sens = requete if (a.script == "arabizi" and requete) else a.texte
-    trouve = (outils.chercher_connaissance(requete) if requete else None) or \
-        outils.chercher_par_le_sens(question_sens, "connaissances")
+    trouve = outils.chercher_connaissance(requete) if requete else None
+    if not trouve:
+        trouve = outils.chercher_par_le_sens(question_sens, "connaissances")
+        if trouve and a.lang == "fr" and not _sens_plausible(a.texte, trouve[1].texte, trouve[0]):
+            trouve = None
     if trouve:
         corps, src = _sans_source(trouve[1].texte)
         texte, _ = _officiel(corps, v)
@@ -868,6 +990,9 @@ def _index_choix() -> dict[str, tuple[str, dict]]:
     for s, noms in SERVICES_NOMS.items():
         for txt in noms.values():
             idx[normalise(txt)] = ("service_afi", {"services": [s]})
+    for type_, theme in (("dr", "developpement_regional"), ("littoral", "littoral")):
+        for txt in _CHOIX_ZONE[type_].values():
+            idx[normalise(txt)] = ("procedure_acquisition", {"themes": ["documents", "delais", theme]})
     return idx
 
 

@@ -249,7 +249,9 @@ def _completer_par_contexte(a: Analyse, historique: list[dict]) -> None:
                 break
     # Relance courte sans objet propre : on garde l'intention du message précédent si elle s'y prête.
     if a.intention in ("connaissance", "procedure_acquisition") and passe and len(a.texte.split()) <= 8:
-        prec = _decider(passe[0])
+        # « et à Sousse ? » puis « non, finalement à Kairouan » : on remonte jusqu'à la dernière vraie demande.
+        decisions = [_decider(e) for e in passe]
+        prec = next((d for d in decisions if d in _SUIVI), decisions[0])
         if a.intention == "connaissance" and prec in _SUIVI:
             a.intention = prec
         elif a.intention == "procedure_acquisition" and prec in ("recherche_terrain", "qualification_projet", "fiche_zone"):

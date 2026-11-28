@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     # Compréhension des questions difficiles par Gemini (intention + entités seulement, jamais de chiffres) :
     # appelée seulement quand les règles ne savent pas répondre ; abandon au-delà du délai (réponse des règles).
     comprehension_llm: bool = True
-    comprehension_llm_timeout_s: float = 8.0
+    comprehension_llm_timeout_s: float = 3.0  # au-delà, réponse sans Gemini : le visiteur n'attend pas
 
     # Recherche par le sens (BF17) : modèle local, facultatif.
     embeddings_actifs: bool = True

@@ -1,24 +1,73 @@
 <!doctype html>
 <html lang="fr">
 <head>
+<script>try { const t = localStorage.getItem("dalila-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dalila — démo</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f4e9c'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='Arial'%3ED%3C/text%3E%3C/svg%3E">
 <style>
-  :root { --bg:#f4f6fa; --card:#fff; --text:#1c2433; --muted:#6b7385; --brand:#1f4e9c; --user:#1f4e9c; --chip:#e8eefb; --border:#dde3ee; --rec:#d23b2a; --ok:#1d7a45; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#12161f; --card:#1b2130; --text:#e7ebf3; --muted:#9aa3b5; --brand:#7fa7ff; --user:#2d5fb8; --chip:#26304a; --border:#2c3548; --rec:#ff6b5a; --ok:#5fd394; } }
+  /* Charte graphique AFI : bleus #17598B / #0A6FA9, cyan #04B4E3, vert #008D36, jaune #FFED00, orange #E94E1B ; police Arial. */
+  :root { --bg:#f3f6f9; --card:#fff; --text:#1b2a38; --muted:#5d6b78; --brand:#17598B; --brand2:#0A6FA9; --user:#0A6FA9;
+          --chip:#e5f2f9; --border:#d9e3ea; --rec:#E94E1B; --ok:#008D36; --entete:#fff; --entete-texte:#17598B; }
+  /* Thème : celui du système par défaut ; le bouton ☀️/🌙 force le mode clair ou sombre (mémorisé). */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#10171e; --card:#18222c; --text:#e6edf3; --muted:#9aabb8; --brand:#5fb7e6;
+          --brand2:#2f8fc7; --user:#1d6fa3; --chip:#1f3342; --border:#2a3a48; --rec:#ff7a50; --ok:#4fd08a; --entete:#18222c; --entete-texte:#e6edf3; color-scheme:dark; } }
+  :root[data-theme="dark"] { --bg:#10171e; --card:#18222c; --text:#e6edf3; --muted:#9aabb8; --brand:#5fb7e6;
+          --brand2:#2f8fc7; --user:#1d6fa3; --chip:#1f3342; --border:#2a3a48; --rec:#ff7a50; --ok:#4fd08a; --entete:#18222c; --entete-texte:#e6edf3; color-scheme:dark; }
+  :root[data-theme="light"] { color-scheme:light; }
+  /* En sombre, le logo (texte bleu foncé) garde un fond blanc pour rester lisible. */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .marque img { background:#fff; border-radius:8px; padding:3px 5px; } }
+  :root[data-theme="dark"] .marque img { background:#fff; border-radius:8px; padding:3px 5px; }
+  body { transition:background-color .2s, color .2s; }
   * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:12px 16px; background:var(--brand); color:#fff; display:flex; gap:10px 16px; align-items:center; flex-wrap:wrap; }
-  header h1 { font-size:18px; margin:0; flex:1; min-width:200px; }
-  header label { font-size:14px; display:flex; gap:6px; align-items:center; }
+  body { margin:0; font-family: Arial, "Segoe UI", Tahoma, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:8px 16px; background:var(--entete); color:var(--entete-texte); display:flex; gap:8px 14px; align-items:center;
+           flex-wrap:wrap; position:sticky; top:0; z-index:10; box-shadow:0 2px 8px rgba(23,89,139,.12); }
+  header::after { content:""; position:absolute; left:0; right:0; bottom:-4px; height:4px;
+                  background:linear-gradient(90deg,#17598B,#04B4E3 30%,#008D36 55%,#FFED00 75%,#E94E1B); }
+  .marque { display:flex; align-items:center; gap:10px; flex:1; min-width:220px; }
+  .marque img { height:44px; width:auto; }
+  .marque .titre { display:flex; flex-direction:column; line-height:1.2; }
+  .marque b { font-size:18px; }
+  .marque span { font-size:12px; color:var(--muted); }
+  .outils { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .msg { scroll-margin-top:90px; }
+  @media (max-width:600px) {  /* bannière fixe mais compacte sur téléphone : icônes seules, sans sous-titre */
+    header { padding:6px 10px; gap:4px 8px; }
+    .marque img { height:32px; } .marque b { font-size:15px; } .marque span { display:none; }
+    .bascule .lib, header label .lib { display:none; }
+    .bascule { padding:4px 9px; font-size:15px; }
+    header select { max-width:92px; font-size:12px; }
+    .msg { scroll-margin-top:70px; }
+  }
+  header label { font-size:13px; display:flex; gap:6px; align-items:center; color:var(--muted); }
   header select { padding:4px 6px; border-radius:6px; border:0; }
-  .bascule { background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.5); color:#fff; border-radius:16px; padding:4px 12px; cursor:pointer; font:inherit; font-size:14px; }
-  .bascule[aria-pressed="true"] { background:#fff; color:var(--brand); }
-  #fil { max-width:860px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:10px; padding-bottom:120px; }
+  .bascule { background:var(--card); border:1px solid var(--border); color:var(--brand); border-radius:16px; padding:5px 12px; cursor:pointer; font:inherit; font-size:13px; }
+  .bascule:hover { border-color:var(--brand); }
+  .bascule[aria-pressed="true"] { background:var(--brand); border-color:var(--brand); color:#fff; }
+  header select { border:1px solid var(--border); background:var(--card); color:var(--text); }
+  #fil { max-width:860px; margin:0 auto; padding:20px 16px; display:flex; flex-direction:column; gap:12px; padding-bottom:130px; }
+  .contenu.plie { max-height:300px; overflow:hidden; -webkit-mask-image:linear-gradient(#000 70%, transparent);
+                  mask-image:linear-gradient(#000 70%, transparent); }
+  .relire.suite { display:block; margin-top:4px; }
+  .ligne-bot { display:flex; gap:8px; align-items:flex-start; max-width:96%; }
+  .ligne-bot > img { width:34px; height:34px; border-radius:50%; flex:none; margin-top:2px; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  .ligne-bot > .msg { max-width:100%; }
+  .accueil { display:flex; gap:18px; align-items:flex-end; background:var(--card); border:1px solid var(--border); border-radius:16px;
+             padding:18px 20px 0; overflow:hidden; }
+  .accueil > img { width:130px; height:auto; flex:none; align-self:flex-end; }
+  .accueil .texte { padding-bottom:18px; line-height:1.5; }
+  .accueil h2 { margin:0 0 6px; font-size:21px; color:var(--brand); }
+  .accueil p { margin:0 0 8px; }
+  .accueil .langues { font-size:13px; color:var(--muted); }
+  .sujets { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .sujets button { border:1px solid var(--border); background:var(--chip); color:var(--text); border-radius:12px; padding:8px 12px;
+                   cursor:pointer; font:inherit; font-size:14px; text-align:start; }
+  .sujets button:hover { border-color:var(--brand); }
+  @media (max-width:600px) { .accueil { padding:14px 14px 0; gap:10px; } .accueil > img { width:78px; } .accueil h2 { font-size:18px; } }
   .msg { padding:10px 14px; border-radius:12px; max-width:92%; white-space:pre-wrap; line-height:1.45; overflow-wrap:anywhere; }
-  .bot { background:var(--card); border:1px solid var(--border); align-self:flex-start; }
+  .bot { background:var(--card); border:1px solid var(--border); align-self:flex-start; border-top-left-radius:4px; }
   .user { background:var(--user); color:#fff; align-self:flex-end; }
   .meta { font-size:11px; color:var(--muted); margin-top:6px; }
   .avis { display:flex; gap:6px; margin-top:6px; align-items:center; flex-wrap:wrap; }
@@ -51,6 +100,9 @@
   #niveau span { display:block; height:100%; width:0; background:var(--ok); transition:width .1s; }
   #micros { font-size:12px; max-width:220px; padding:2px 4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); display:none; }
   .exemples button { font-size:13px; }
+  .msg table { border-collapse:collapse; margin:6px 0; font-size:13px; white-space:normal; display:block; overflow-x:auto; max-width:100%; }
+  .msg th, .msg td { border:1px solid var(--border); padding:4px 7px; text-align:start; vertical-align:top; }
+  .msg th { background:var(--chip); }
   a { color:var(--brand); }
   dialog { border:1px solid var(--border); border-radius:12px; background:var(--card); color:var(--text); max-width:420px; padding:18px 20px; }
   dialog::backdrop { background:rgba(0,0,0,.35); }
@@ -63,21 +115,35 @@
 </head>
 <body>
 <header>
-  <h1>Dalila — assistante de l'AFI (démo)</h1>
-  <button type="button" id="nouvelle" class="bascule" title="Effacer la conversation et recommencer">🗑 Nouvelle conversation</button>
-  <button type="button" id="conversation" class="bascule" aria-pressed="false" title="Conversation vocale continue : Dalila répond à voix haute puis réécoute automatiquement (Échap pour arrêter)">🗣 Conversation vocale : non</button>
-  <button type="button" id="lecture" class="bascule" aria-pressed="false" title="Lire les réponses à voix haute">🔈 Lecture vocale : non</button>
-  <label for="lang" title="À l'écrit, la langue est toujours détectée automatiquement. Ce menu ne sert qu'à forcer la langue écoutée par le micro.">Langue du micro
+  <div class="marque">
+    <img src="/static/img/logo-afi.png" alt="Agence Foncière Industrielle">
+    <div class="titre"><b>Dalila</b><span>Votre assistante pour investir dans les zones industrielles de l'AFI</span></div>
+  </div>
+  <div class="outils">
+  <button type="button" id="theme" class="bascule" title="Passer en mode sombre" aria-label="Mode clair ou sombre">🌙<span class="lib"> Mode sombre</span></button>
+  <button type="button" id="nouvelle" class="bascule" title="Effacer la conversation et recommencer" aria-label="Nouvelle conversation">🗑<span class="lib"> Nouvelle conversation</span></button>
+  <button type="button" id="conversation" class="bascule" aria-pressed="false" title="Conversation vocale continue : Dalila répond à voix haute puis réécoute automatiquement (Échap pour arrêter)" aria-label="Conversation vocale">🗣<span class="lib"> Conversation vocale</span></button>
+  <button type="button" id="lecture" class="bascule" aria-pressed="false" title="Lire les réponses à voix haute" aria-label="Lecture vocale">🔈<span class="lib"> Lecture vocale</span></button>
+  <label for="lang" title="À l'écrit, la langue est toujours détectée automatiquement. Ce menu ne sert qu'à forcer la langue écoutée par le micro."><span class="lib">Langue du micro</span>
     <select id="lang">
-      <option value="">auto (langue de la conversation)</option><option>fr</option><option>en</option><option>ar</option><option>tn</option>
-      <option>dz</option><option>ly</option><option>de</option><option>tr</option>
+      <option value="">🌐 auto</option><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="tn">Tounsi</option>
+      <option value="dz">Dziri</option><option value="ly">Libi</option><option value="de">Deutsch</option><option value="tr">Türkçe</option>
     </select>
   </label>
+  </div>
 </header>
 <main id="fil">
-  <div class="msg bot">Posez une question dans n'importe laquelle des 8 langues, à l'écrit ou au micro 🎤, ou essayez un exemple :
-    <div class="choix exemples" id="exemples"></div>
-  </div>
+  <section class="accueil" aria-label="Accueil">
+    <img src="/static/img/dalila.png" alt="Dalila, l'assistante de l'AFI">
+    <div class="texte">
+      <h2>Bonjour, je suis Dalila 👋</h2>
+      <p>Je vous aide à trouver <b>le bon terrain industriel</b> en Tunisie : lots disponibles, prix, zones, avantages
+         et démarches auprès de l'AFI.</p>
+      <p class="langues">Écrivez-moi comme vous parlez — français, العربية, derja (même « n7eb terrain f Sfax »), English,
+         Deutsch, Türkçe — ou appuyez sur 🎤 pour parler.</p>
+      <div class="sujets" id="exemples"></div>
+    </div>
+  </section>
 </main>
 <form id="f">
   <div id="etat"><span id="etat-texte" aria-live="polite"></span><div id="niveau" aria-hidden="true"><span></span></div>
@@ -86,7 +152,7 @@
     <button type="button" id="micro" title="Dicter la question" aria-label="Dicter la question">🎤</button>
     <button type="button" id="fichier-btn" title="Envoyer un fichier audio (WAV, MP3, WebM…)" aria-label="Envoyer un fichier audio">📁</button>
     <input type="file" id="fichier" accept="audio/*,.wav,.mp3,.webm,.ogg,.m4a" hidden>
-    <input id="q" maxlength="500" placeholder="Votre question… (n7eb terrain f Sfax, Which region gives the best incentives?…)" autocomplete="off">
+    <input id="q" maxlength="500" placeholder="Posez votre question… ex. : un terrain de 3 000 m² à Sousse" autocomplete="off" aria-label="Votre question">
     <button>Envoyer</button>
     <button type="button" id="stop-voix" hidden onclick="arreterLecture()" title="Couper la voix (Échap)" style="background:var(--rec)">⏹ Arrêter la voix</button>
   </div>
@@ -98,12 +164,16 @@
   <div class="actions"><button type="button" class="refuser" value="non">Non merci</button><button type="button" class="accepter" value="oui">Autoriser le micro</button></div>
 </dialog>
 <script>
+// Accueil : des sujets compréhensibles d'un coup d'œil ; le clic envoie une vraie question complète.
 const EXEMPLES = [
-  "Je veux créer une unité de transformation d'huile d'olive. J'ai besoin d'environ 3 000 m² près de Sfax.",
-  "n7eb terrain f Sfax 3000 m", "3andi projet sardine", "Which region gives me the best incentives?",
-  "ما هي الوثائق المطلوبة لتقديم الطلب؟", "La banque me demande un papier pour mon prêt",
-  "Quel est le COS dans la zone de Korba ?", "Je veux comparer El Krib et Sbikha 2",
-  "Kasserine'de yatırım için hangi teşvikler var?", "donne moi le nom des promoteurs de Korba"];
+  ["🏭 Trouver un terrain", "Je veux créer une unité de transformation d'huile d'olive. J'ai besoin d'environ 3 000 m² près de Sfax."],
+  ["💰 Avantages et primes", "Quels avantages pour un projet industriel à Kasserine ?"],
+  ["📄 Documents à fournir", "Quels documents faut-il pour acquérir un lot industriel ?"],
+  ["⚖️ Comparer deux zones", "Je veux comparer El Krib et Sbikha 2"],
+  ["🏦 Attestation pour la banque", "La banque me demande un papier pour mon prêt"],
+  ["🧭 Étude de mon projet", "Je veux une étude de mon projet"],
+  ["🇹🇳 Essayer en derja", "n7eb terrain f Sfax 3000 m"],
+  ["🌍 Try in English", "Which region gives me the best incentives?"]];
 const $ = id => document.getElementById(id);
 const fil = $("fil"), q = $("q"), langSel = $("lang"), etat = $("etat-texte"), micro = $("micro"), btnLecture = $("lecture");
 const barre = $("niveau"), selMicro = $("micros");
@@ -137,7 +207,25 @@ function rendre(texte) {
     .replace(/\[\[PDF:(https?:\/\/[^\]]+?\.pdf):([^\]]+)\]\]/g, '<a href="$1" target="_blank" rel="noopener">📄 $2</a>')
     .replace(/\[\[PDF:(\/etude\/E\d{6}-[0-9A-F]{6}\.pdf):([^\]]+)\]\]/g, '<a href="$1" target="_blank" rel="noopener">📄 $2</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-  return { html: t, choix };
+  return { html: tableaux(t), choix };
+}
+
+// Tableaux Markdown (| a | b |) → <table> (réponses « sous forme de tableau »).
+function tableaux(html) {
+  const lignes = html.split("\n"), out = [];
+  let i = 0;
+  while (i < lignes.length) {
+    if (/^\s*\|.*\|\s*$/.test(lignes[i]) && i + 1 < lignes.length && /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/.test(lignes[i + 1])) {
+      const cell = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      let t = "<table><thead><tr>" + cell(lignes[i]).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < lignes.length && /^\s*\|.*\|\s*$/.test(lignes[i])) {
+        t += "<tr>" + cell(lignes[i]).map(c => `<td dir="auto">${c}</td>`).join("") + "</tr>"; i++;
+      }
+      out.push(t + "</tbody></table>");
+    } else { out.push(lignes[i] + (i < lignes.length - 1 ? "\n" : "")); i++; }
+  }
+  return out.join("");
 }
 
 function ajouter(role, contenu, meta, lecture, restauration, logId) {
@@ -148,7 +236,13 @@ function ajouter(role, contenu, meta, lecture, restauration, logId) {
   if (role === "user") { d.textContent = contenu; }
   else {
     const r = rendre(contenu);
-    d.innerHTML = r.html;
+    const corps = document.createElement("div"); corps.className = "contenu"; corps.innerHTML = r.html; d.appendChild(corps);
+    if (contenu.length > 1100) {  // réponse longue : début visible, la suite sur demande
+      corps.classList.add("plie");
+      const plus = document.createElement("button"); plus.type = "button"; plus.className = "relire suite"; plus.textContent = "Lire la suite ▾";
+      plus.onclick = () => { const p = corps.classList.toggle("plie"); plus.textContent = p ? "Lire la suite ▾" : "Réduire ▴"; };
+      d.appendChild(plus);
+    }
     if (r.choix.length) {
       const c = document.createElement("div"); c.className = "choix";
       r.choix.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = x; b.onclick = () => envoyer(x); c.appendChild(b); });
@@ -161,7 +255,11 @@ function ajouter(role, contenu, meta, lecture, restauration, logId) {
     if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; d.appendChild(m); }
     if (logId) d.appendChild(barreAvis(logId));
   }
-  fil.appendChild(d);
+  if (role === "bot") {
+    const ligne = document.createElement("div"); ligne.className = "ligne-bot";
+    const av = document.createElement("img"); av.src = "/static/img/dalila-avatar.png"; av.alt = "";
+    ligne.append(av, d); fil.appendChild(ligne);
+  } else fil.appendChild(d);
   d.scrollIntoView({ behavior: "smooth", block: "end" });
   return d;
 }
@@ -214,7 +312,7 @@ const btnConv = $("conversation");
 function basculerConversation(actif) {
   modeConv = actif; silencesConv = 0;
   btnConv.setAttribute("aria-pressed", String(actif));
-  btnConv.textContent = actif ? "🗣 Conversation vocale : oui" : "🗣 Conversation vocale : non";
+  btnConv.innerHTML = '🗣<span class="lib"> Conversation vocale' + (actif ? " : activée" : "") + "</span>";
   if (actif) {
     if (!lectureActive) { lectureActive = true; majBoutonLecture(); }
     dire("Conversation vocale : parlez après le signal, je réponds puis je vous réécoute. Échap pour arrêter.");
@@ -279,7 +377,7 @@ function noter(bulle, texte) {
 }
 function majBoutonLecture() {
   btnLecture.setAttribute("aria-pressed", String(lectureActive));
-  btnLecture.textContent = lectureActive ? "🔊 Lecture vocale : oui" : "🔈 Lecture vocale : non";
+  btnLecture.innerHTML = (lectureActive ? "🔊" : "🔈") + '<span class="lib"> Lecture vocale' + (lectureActive ? " : activée" : "") + "</span>";
 }
 btnLecture.onclick = () => { lectureActive = !lectureActive; ecrireStockage("dalila-lecture", lectureActive ? "1" : "0"); if (!lectureActive) arreterLecture(); majBoutonLecture(); };
 majBoutonLecture();
@@ -634,6 +732,25 @@ function ouvrirFormulaire(barre, logId, type) {
   zone.focus();
 }
 
+// ---------------------------------------------------------------- mode clair / sombre
+function themeActuel() {
+  return document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+}
+function majBoutonTheme() {
+  const sombre = themeActuel() === "dark", b = $("theme");
+  b.innerHTML = (sombre ? "☀️" : "🌙") + '<span class="lib"> ' + (sombre ? "Mode clair" : "Mode sombre") + "</span>";
+  b.title = sombre ? "Passer en mode clair" : "Passer en mode sombre";
+  b.setAttribute("aria-pressed", String(sombre));
+}
+$("theme").onclick = () => {
+  const t = themeActuel() === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("dalila-theme", t); } catch {}
+  majBoutonTheme();
+};
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", majBoutonTheme);
+majBoutonTheme();
+
 // Restauration de la conversation après un rafraîchissement
 derniereLangue = memoire.lang;
 memoire.bulles.forEach(b => ajouter(b.role, b.contenu, b.meta, b.lecture, true, b.logId));
@@ -642,7 +759,8 @@ $("nouvelle").onclick = () => {
   try { sessionStorage.removeItem(MEMOIRE); } catch {}
   location.reload();
 };
-EXEMPLES.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = x; b.onclick = () => envoyer(x); $("exemples").appendChild(b); });
+EXEMPLES.forEach(([libelle, question]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = libelle;
+  b.title = question; b.onclick = () => envoyer(question); $("exemples").appendChild(b); });
 $("f").onsubmit = e => { e.preventDefault(); envoyer(q.value); };
 </script>
 </body>
