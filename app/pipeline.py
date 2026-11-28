@@ -8,6 +8,7 @@ Règle de robustesse (BNF4) : si une étape échoue, on répond quand même en t
 avec le contact de l'AFI, jamais avec un message d'erreur brut.
 """
 import logging
+import re
 import time
 
 from app import agent, journal
@@ -89,10 +90,16 @@ def _executer_commande(req: ChatRequest, historique: list[dict], cmd, t0: float)
     from app.redaction.textes import t
     a = analyser(req.message, historique, req.lang)
     prec = commandes.derniere_reponse(historique)
+    lang_prec = analyser(prec[:400], [], None).detection if prec else None
     if langue_imposee.get() is not None:
         a.detection = langue_imposee.get()
-    elif prec and len(req.message.split()) <= 3 and not any(detecter(req.message).scores.values()):
-        a.detection = analyser(prec[:400], [], None).detection  # « explique », « résume » : langue de la réponse
+    elif cmd.langue and not (cmd.langue == "fr" and len(req.message.split()) <= 2 and lang_prec):
+        # La langue de la commande décide : « ich verstehe das nicht » → réponse en allemand, même après du français.
+        arabe = bool(re.search(r"[\u0600-\u06FF]", req.message))
+        script = "arabe" if arabe else ("arabizi" if cmd.langue in ("tn", "dz", "ly", "ar") else "latin")
+        a.detection = Detection("tn" if (cmd.langue == "ar" and script == "arabizi") else cmd.langue, script, 1.0)
+    elif lang_prec and len(req.message.split()) <= 3 and not any(detecter(req.message).scores.values()):
+        a.detection = lang_prec  # « explique », « résume » : langue de la réponse
     v = variante(a.lang, a.script)
     action, source, message = None, "commande", None
     if cmd.type == "effacer":
@@ -138,9 +145,27 @@ def _executer_commande(req: ChatRequest, historique: list[dict], cmd, t0: float)
         r = commandes.par_llm("traduire", prec, nom)
         message, source = (r, "llm") if r else (t("cmd_indispo", v), "commande")
     else:  # pas_compris, resumer
-        r = commandes.par_llm(cmd.type, prec, commandes.NOMS_VARIANTES.get(v, "French"))
+        texte, meme_langue = prec, lang_prec is None or lang_prec.lang == a.lang
+        question = commandes.derniere_question(historique)
+        if not meme_langue and question:
+            # Réponse précédente dans une autre langue : on la régénère d'abord dans la langue demandée (mêmes données),
+            # puis on la reformule ou la résume ; sans LLM, la version courte sera elle aussi dans la bonne langue.
+            try:
+                idx = max(i for i, m in enumerate(historique) if m.get("role") == "user" and m.get("content") == question)
+                rejeu = traiter(req.model_copy(update={"message": question, "history": req.history[:idx]}),
+                                _forcer=a.detection, _journal=False)
+                if rejeu.message and rejeu.source != "secours":
+                    texte, meme_langue = rejeu.message, True
+            except Exception:
+                log.exception("Rejeu de la question pour reformulation")
+        r = commandes.par_llm(cmd.type, texte, commandes.NOMS_VARIANTES.get(v, "French"))
         entete = t("cmd_reformule" if cmd.type == "pas_compris" else "cmd_resume", v)
-        message, source = (entete + "\n" + (r or commandes.version_courte(prec))), ("llm" if r else "commande")
+        if r:
+            message, source = entete + "\n" + r, "llm"
+        elif meme_langue:
+            message, source = entete + "\n" + commandes.version_courte(texte), "commande"
+        else:
+            message, source = t("cmd_indispo", v), "commande"
     sortie = ChatResponse(message=message, lang=a.lang, script=a.script, source=source, action=action,
                           intention=f"commande_{cmd.type}")
     if req.voix:

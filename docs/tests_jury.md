@@ -9,7 +9,7 @@
 | Prompt | Attendu |
 |---|---|
 | Je cherche un terrain pour installer une usine dans la région de Sousse | ✅ lots à Sousse + demande la superficie (boutons) |
-| je veux investir | ✅ conseil + demande l'activité / la région |
+| je veux m'investir / I want to invest / ich möchte investieren / n7eb nestathmer fi tounes / أريد الاستثمار | ✅ 4 conseils + « Dans quel secteur ? » avec 7 boutons ; un clic → lots recommandés |
 | j'ai un projet d'agroalimentaire, propose-moi un lot | ✅ 4 lots notés /100 avec « pourquoi » |
 | 3000 m2 | ✅ (après une question sur une région) garde la région, cherche 3000 m² |
 | je veux acheter un lot | ✅ demande la région |
@@ -42,6 +42,8 @@
 | quelles sont les étapes pour acheter un lot ? puis : résume | ✅ version courte |
 | j'ai pas compris / explique | ✅ reformulation simple (meilleure avec Groq) |
 | traduis en anglais / ترجم بالعربية | ✅ même réponse dans l'autre langue |
+| après une réponse en français : ich verstehe das nicht / fasse zusammen / özetler misin / I don't get it / ma fhemtech | ✅ reformulation ou résumé **dans la langue de la commande** |
+| explique-moi le COS de Gabès | ✅ vraie question AFI (pas une commande) |
 | Résume-moi les étapes sous forme de tableau | ⚠️ résumé, pas encore de vrai tableau |
 
 ### Reconnaissance vocale
@@ -49,6 +51,8 @@
 |---|---|
 | Parler : « je cherche un terrain à Sousse » | ✅ texte en direct puis réponse |
 | Choisir TN puis parler en derja | ✅ (navigateur, internet requis) |
+| Sans choisir de langue : écrire une question en derja, puis parler | ✅ la dictée suit la langue de la conversation |
+| Dicter « نحب تيران قريب من الاوتوروت في بنزرت » | ✅ mots français écrits en arabe compris (تيران, زونة, اوتوروت, بروجي) |
 | Dicter une question sur les appels d'offres | ✅ renvoi TUNEPS (voir § 5) |
 
 ## 2. Technique et innovation (questions orales du jury)

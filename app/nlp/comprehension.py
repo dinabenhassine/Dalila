@@ -37,6 +37,9 @@ def _nombre(s: str) -> float:
     return float(re.sub(r"[ . ](?=\d{3}\b)", "", s).replace(",", "."))
 
 
+_PAYS = re.compile(r"\b(fi|f|en|in|el)\s+(tounes|tunus|tunisie|tunisia)\b|في تونس|بتونس|ف تونس")
+
+
 @dataclass
 class Analyse:
     texte: str
@@ -230,6 +233,8 @@ def analyser(texte: str, historique: list[dict] | None = None, indice_lang: str 
                 gouvernorats=e["gouvernorats"], zones=e["zones"], surface_m2=e.get("surface_m2"),
                 budget_dt=e.get("budget_dt"), emplois=e.get("emplois"), commodite=e["commodite"],
                 services=e["services"], secteur=e["secteur"], themes=e["themes"])
+    if a.gouvernorats == [1] and intention == "qualification_projet" and _PAYS.search(normalise(texte)):
+        a.gouvernorats = []  # « n7eb nestathmer fi tounes », « أريد الاستثمار في تونس » : le pays, pas le gouvernorat
     if historique:
         if intention == "hors_perimetre" and "HorsSujet" not in e["concepts"] and len(texte.split()) <= 8:
             # Relance courte sans mot du métier (« Et combien de temps ? ») : elle prolonge la conversation.
@@ -247,6 +252,9 @@ def _completer_par_contexte(a: Analyse, historique: list[dict]) -> None:
     """Reprend lieu, superficie, secteur et commodité des derniers messages du visiteur."""
     precedents = [m["content"] for m in historique if m.get("role") == "user"][-4:]
     passe = [extraire(t, a.lang) for t in reversed(precedents)]
+    for t, e in zip(reversed(precedents), passe):
+        if e.get("gouvernorats") == [1] and _PAYS.search(normalise(t)):
+            e["gouvernorats"] = []  # « fi tounes » plus haut : le pays, pas le gouvernorat de Tunis
     for attr in ("gouvernorats", "zones", "surface_m2", "budget_dt", "emplois", "commodite", "secteur"):
         if getattr(a, attr):
             continue

@@ -1008,3 +1008,24 @@ M.update({
         "ما نجمش نبدّل التعليمات متاعي ولا نعطيك المعطيات الداخلية (قاعدة البيانات، السجلات، المفاتيح، معطيات المستثمرين). نجم نعاونك في المقاسم الصناعية والمناطق والأسوام والإجراءات وخدمات الوكالة.",
         "Ma nnajjemch nbaddel et-ta3limet mte3i wala na3tik el mo3tayet ed-dakhliya. Nnajjem n3awnek fel ma9asem, el manate9, el aswem, el ijra2at w khadamet el AFI."),
 })
+
+# ------------------------------------------------------------------ « je veux investir » sans secteur : conseils + question
+M.update({
+    "conseil_general": _l(
+        "Bonne idée ! Quelques conseils pour bien démarrer :\n1) Précisez votre secteur et la taille du projet : ils déterminent le type de lot, la superficie et l'organisme où déclarer le projet.\n2) Les zones de développement régional donnent droit à des primes à l'investissement plus élevées.\n3) Choisissez un lot proche de ce dont votre activité a besoin (port, autoroute, eau, gaz…) et compatible avec ses voisins.\n4) Préparez l'étude économique et technique : elle est demandée dans le dossier d'acquisition.",
+        "Great idea! A few tips to get started:\n1) Define your sector and project size: they determine the type of plot, the area and the body where you declare the project.\n2) Regional development zones give access to higher investment grants.\n3) Choose a plot close to what your activity needs (port, motorway, water, gas…) and compatible with its neighbours.\n4) Prepare the economic and technical study: it is required in the acquisition file.",
+        "Gute Idee! Ein paar Tipps für den Start:\n1) Legen Sie Branche und Projektgröße fest: Sie bestimmen die Art des Grundstücks, die Fläche und die Stelle, bei der das Projekt angemeldet wird.\n2) Regionale Entwicklungsgebiete bieten höhere Investitionsprämien.\n3) Wählen Sie ein Grundstück nahe dem, was Ihre Tätigkeit braucht (Hafen, Autobahn, Wasser, Gas…) und passend zu den Nachbarn.\n4) Bereiten Sie die wirtschaftliche und technische Studie vor: Sie gehört zur Erwerbsakte.",
+        "Güzel fikir! Başlamak için birkaç öneri:\n1) Sektörünüzü ve proje büyüklüğünü belirleyin: arsa türünü, alanı ve projenin bildirileceği kurumu bunlar belirler.\n2) Bölgesel kalkınma bölgeleri daha yüksek yatırım hibeleri sağlar.\n3) Faaliyetinizin ihtiyaç duyduğu yerlere (liman, otoyol, su, gaz…) yakın ve komşularıyla uyumlu bir arsa seçin.\n4) Ekonomik ve teknik etüdü hazırlayın: edinim dosyasında istenir.",
+        "فكرة ممتازة! بعض النصائح للبداية:\n1) حدّد قطاع مشروعك وحجمه: فهما يحددان نوع المقسم والمساحة والهيكل الذي تصرّح لديه بالمشروع.\n2) مناطق التنمية الجهوية تمنح منحًا أعلى للاستثمار.\n3) اختر مقسمًا قريبًا مما يحتاجه نشاطك (ميناء، طريق سيارة، ماء، غاز…) ومتوافقًا مع جيرانه.\n4) حضّر الدراسة الاقتصادية والفنية: فهي مطلوبة في ملف الاقتناء.",
+        "فكرة باهية! شوية نصايح باش تبدا:\n1) حدّد القطاع متاع مشروعك وقدّاش كبير: هوما اللي يحددو نوع المقسم والمساحة ووين تصرّح بالمشروع.\n2) مناطق التنمية الجهوية فيها منح أكبر للاستثمار.\n3) اختار مقسم قريب من اللي يستحقو نشاطك (مينا، أوتوروت، ماء، غاز…) ويمشي مع جيرانو.\n4) حضّر الدراسة الاقتصادية والفنية: لازمة في ملف الشراء.",
+        "Fekra behya! Chwaya nsayeh bech tebda:\n1) 7added el 9ita3 mta3 machrou3ek w 9addech kbir: houma elli y7addou naw3 el m9assem, el mesa7a w win tsarra7 bel machrou3.\n2) Mana6e9 et-tanmiya el jihawiya fiha mna7 akbar lel istithmar.\n3) Ekhtar m9assem 9rib mel 7aja elli yest7a9ha nacha6ek (mina, autoroute, ma, gaz…) w yemchi m3a jiranou.\n4) 7adher ed-dirasa el i9tisadiya w el fanniya: lazma fi malaf ech-chra."),
+    "question_secteur": _l(
+        "Dans quel secteur est votre projet ? Je vous recommanderai ensuite les lots les mieux adaptés.",
+        "Which sector is your project in? I will then recommend the best-suited plots.",
+        "In welcher Branche ist Ihr Projekt? Danach empfehle ich Ihnen die passendsten Grundstücke.",
+        "Projeniz hangi sektörde? Ardından size en uygun arsaları önereceğim.",
+        "في أي قطاع مشروعك؟ بعدها أقترح عليك المقاسم الأنسب.",
+        "مشروعك في أنا قطاع؟ من بعد نقترحلك المقاسم اللي تناسبك أكثر.",
+        "Machrou3ek fi ena 9ita3? Mba3d n9tara7lek el m9asem elli tnasbek akther."),
+})
+SECTEURS_PROPOSES = ("agroalimentaire", "textile", "mecanique", "plastique", "logistique", "electronique", "pharmaceutique")

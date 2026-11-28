@@ -369,6 +369,11 @@ def qualification_projet(a: Analyse, v: str) -> Reponse:
                         "prime_courte", v, p=inc["prime_investissement_pct"], pl=nombre(inc["prime_plafond_mdt"], v)))
             if dr:
                 lignes.append("\n".join(dr))
+    if not (a.secteur or a.gouvernorats or a.zones or a.surface_m2 or commodite):
+        # « je veux investir » sans autre précision : conseils de départ, puis on demande le secteur (une question à la fois).
+        from app.redaction.textes import SECTEURS_PROPOSES, nom_secteur
+        boutons = [nom_secteur(x, v) for x in SECTEURS_PROPOSES]
+        return Reponse("\n\n".join([t("conseil_general", v), t("question_secteur", v) + "\n" + _choix(*boutons)]), "base")
     lignes += _conseils_secteur(a, v)
     pq = _pourquoi(a, v, conseil) if conseil else None
     if pq:

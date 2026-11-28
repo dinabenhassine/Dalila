@@ -33,24 +33,62 @@ NOMS_VARIANTES = {"fr": "French", "en": "English", "de": "German", "tr": "Turkis
                   "dz": "Algerian Arabic (Darja) in Arabic script", "dz_az": "Algerian Darja in Latin letters",
                   "ly": "Libyan Arabic in Arabic script", "ly_az": "Libyan Arabic in Latin letters"}
 
+# Formulations par langue : la langue de la commande dit dans quelle langue répondre (« erkläre bitte » → allemand),
+# même quand la réponse précédente était en français. Textes normalisés (sans accents, minuscules).
+_PAR_LANGUE = {
+    "pas_compris": {
+        "fr": r"\b(pas|rien|mal) (bien )?compris\b|\bcompren\w* (pas|rien)\b|\bj ai pas saisi\b|^\s*(explique|expliquez|explique moi|explique le|explique la)\s*[?!.]*\s*$|"
+              r"\bexpli(que|quez|quer)\b.{0,15}\b(mieux|simplement|autrement|encore|ca|cela|ta reponse|plus|moi)\b|\bc est pas clair\b|\bpas clair\b|\bplus simple(ment)?\b",
+        "en": r"\b(didn ?t|don ?t|do not|did not) (really )?(understand|get it|get that|follow)\b|\bnot clear\b|\bunclear\b|\bconfus\w*\b|"
+              r"^\s*(explain|explain it|explain please|please explain)\s*[?!.]*\s*$|\bexplain\b.{0,15}\b(again|simpl\w*|better|that|it|more)\b|\bsimpler\b|\bwhat do you mean\b",
+        "de": r"\bnicht (ganz |richtig )?verstanden\b|\bversteh\w* (das |es |dich |sie )?nicht\b|\bnicht klar\b|\berklar\w*\b|\beinfacher\b|\bwas meinst du\b|\bwie bitte\b",
+        "tr": r"\banlamad\w*\b|\banlamiyorum\b|\banlayamadim\b|\bacikla\w*\b|\bdaha basit\w*\b|\bne demek\b|\bnet degil\b",
+        "tn": r"\bma ?fhem\w*\b|\bma ?fhmt\w*\b|\bfhemtech\b|\bfas+arli\b|\bwadh?ahli\b|\bwad7li\b|\bochro7\w*\b|\bechra7\w*\b|\bmouch wadh\w*\b|"
+              r"ما ?فهمتش|ما ?فهمتهاش|فسرلي|وضحلي|اشرحلي",
+        "ar": r"لم ا?أ?فهم|لا افهم|لا أفهم|اشرح|وضح|ما فهمت\b|بشكل ابسط|بشكل أبسط|غير واضح",
+    },
+    "resumer": {
+        "fr": r"\bresume\w*\b|\ben bref\b|\ben resume\b|\ben quelques mots\b|\bplus court\b|\braccourci\w*\b|\bsynthese\b",
+        "en": r"\bsummar\w*\b|\btl ?dr\b|\bin short\b|\bshorter\b|\bin brief\b|\bbriefly\b",
+        "de": r"\bzusammenfass\w*\b|\bfass\w* (das |es )?zusammen\b|\bkurz gesagt\b|\bkurzer\b|\bkurzfassung\b|\bin kurze\b",
+        "tr": r"\bozet\w*\b|\bkisaca\b|\bkisalt\w*\b",
+        "tn": r"\blakhas\w*\b|\blakhes\w*\b|\bkhtasar\w*\b|\bbel ikhtisar\b|لخصلي|لخّصلي",
+        "ar": r"لخص|لخّص|باختصار|اختصر|ملخص",
+    },
+    "repeter": {
+        "fr": r"\brepet\w*\b|\bredis\b|\bencore une fois\b",
+        "en": r"\brepeat\b|\bsay (it|that) again\b|\bonce more\b",
+        "de": r"\bwiederhol\w*\b|\bnoch ?mal sagen\b",
+        "tr": r"\btekrarla\w*\b|\btekrar soyle\w*\b",
+        "tn": r"\b3awed\w*\b|عاودلي|عاود",
+        "ar": r"أعد|اعد|كرر",
+    },
+    "traduire": {
+        "fr": r"\btradui\w*\b|\btraduction\b",
+        "en": r"\btranslat\w*\b",
+        "de": r"\bubersetz\w*\b",
+        "tr": r"\bcevir\w*\b|\btercume\w*\b",
+        "tn": r"\btarjem\w*\b|\bterjem\w*\b|\btarjim\w*\b|ترجملي",
+        "ar": r"ترجم",
+    },
+}
 _MOTIFS = {
-    "traduire": r"\b(tradui[st]?|traduire|traduction|translate|translation|ubersetze?n?|cevir|tarjem|terjem|tarjim)\b|ترجم|ترجملي",
-    "pas_compris": r"(^\s*(explique|expliquez|explique moi|explique-moi|explain|explain it|erklar\w*|acikla|اشرح|اشرحلي|"
-                   r"fassarli|fasarli|wadhahli|ochro7|echra7)\s*[?!.]*\s*$|pas compris|j ai pas compris|je n ai pas compris|comprends pas|comprend pas|didn ?t understand|"
-                   r"don ?t understand|not clear|nicht verstanden|verstehe nicht|anlamadim|anlamadım|ma fhemt|mafhemt|"
-                   r"ma fhmt|fhemtech|ما فهمتش|مافهمتش|لم أفهم|لم افهم|ما فهمت|"
-                   r"\bexpli(que|quez|quer)\b.{0,15}\b(mieux|simplement|autrement|encore|ca|cela|ta reponse|plus)\b|"
-                   r"\bexplain\b.{0,15}\b(again|simpl\w*|better|that|it)\b|\berklar\w*\b.{0,12}\b(einfacher|nochmal|das)\b|"
-                   r"\b(daha basit|tekrar acikla|acikla)\b|اشرح|وضح|فسرلي|fasarli|fassarli|wadhahli|wad7li|ochro7|echra7)",
-    "resumer": r"(\bresume\b|\bresumer\b|\bresumez\b|en bref|en resume|summari[sz]e|\bsummary\b|\btl ?dr\b|zusammenfass\w*|"
-               r"\bozetle\b|\bozet\b|لخص|لخّص|باختصار|khtasar|lakhes|lakhasli)",
-    "repeter": r"(\brepete\b|\brepeter\b|\brepetez\b|\brepeat\b|say it again|\bwiederhol\w*\b|\btekrarla\b|عاود|أعد|اعد|3awed|3awedli)",
     "effacer": r"((efface|supprime|vide|nettoie)\w*\s+(la |l |tout |toute |notre )?(conversation|discussion|historique|chat|tout)|"
-               r"\b(clear|delete|reset)\s+(the\s+)?(chat|conversation|history)\b|\blosche\b.{0,12}\b(chat|verlauf)|"
+               r"\b(clear|delete|reset)\s+(the\s+)?(chat|conversation|history)\b|\blosche\w*\b.{0,12}\b(chat|verlauf)|"
                r"sohbeti sil|امسح المحادثة|فسخ المحادثة|fasakh el mo7adtha|amsa7 el mo7adtha|nouvelle conversation)",
     "corriger": r"(\bcorrige[rz]?\b|\bfixe[rz]?\b|\bcorrect\b|\bfix\b|\bkorrigiere\b|\bduzelt\b|صحح|صحّح|sa77a7|sa7a7)",
 }
 _COMPILES = {k: re.compile(v, re.I) for k, v in _MOTIFS.items()}
+_COMPILES_LANGUE = {t: {l: re.compile(r, re.I) for l, r in d.items()} for t, d in _PAR_LANGUE.items()}
+
+
+def _chercher(type_: str, norm: str, brut: str) -> tuple[bool, str | None]:
+    if type_ in _COMPILES:
+        return bool(_COMPILES[type_].search(norm) or _COMPILES[type_].search(brut)), None
+    for lang, motif in _COMPILES_LANGUE[type_].items():
+        if motif.search(norm) or motif.search(brut):
+            return True, lang
+    return False, None
 
 
 @dataclass
@@ -59,6 +97,7 @@ class Commande:
     texte: str | None = None      # texte explicite à traiter (« traduis : … », « corrige "…" »)
     cible: str | None = None      # langue cible (code des 8 langues) ou nom anglais d'une autre langue
     autre_langue: bool = False
+    langue: str | None = None     # langue de la commande elle-même (« erkläre bitte » → "de")
 
 
 def _texte_explicite(message: str) -> str | None:
@@ -92,12 +131,27 @@ def detecter(message: str) -> Commande | None:
     if not (court or explicite):
         return None
     for type_ in ("effacer", "traduire", "resumer", "repeter", "pas_compris", "corriger"):
-        if _COMPILES[type_].search(norm) or _COMPILES[type_].search(brut):
+        trouve, langue = _chercher(type_, norm, brut)
+        if trouve:
             if type_ == "corriger" and not explicite and not court:
                 return None
+            if type_ == "pas_compris" and not court:
+                return None
+            if type_ in ("pas_compris", "resumer", "repeter") and _question_metier(norm):
+                return None  # « explique-moi le COS », « résume la procédure d'acquisition » : vraie question AFI
             cible, autre = _cible(norm, brut) if type_ == "traduire" else (None, False)
-            return Commande(type_, explicite if type_ in ("traduire", "corriger", "resumer") else None, cible, autre)
+            return Commande(type_, explicite if type_ in ("traduire", "corriger", "resumer") else None, cible, autre, langue)
     return None
+
+
+_METIER = re.compile(r"\b(cos|cuf|lot|lots|zone|zones|terrain|procedure|acquisition|prix|cahier|dossier|document\w*|"
+                     r"avantage\w*|incitation\w*|plot|land|grundstuck|arsa|ardh|gabes|sfax|sousse|bizerte|nabeul|"
+                     r"monastir|tunis|kairouan|beja|jendouba|gafsa|medenine|tozeur|kasserine|zaghouan|mahdia|siliana|"
+                     r"kef|kebili|tataouine|sidi bouzid|manouba|ariana|ben arous)\b|أرض|قطعة|منطقة|مقسم")
+
+
+def _question_metier(norm: str) -> bool:
+    return bool(_METIER.search(norm))
 
 
 def _est_reformulation(texte: str) -> bool:

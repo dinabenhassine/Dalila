@@ -88,3 +88,41 @@ def test_commandes_pendant_l_etude(sans_llm):
     assert c.dire("explique").intention == "commande_pas_compris"
     r = c.dire("donne moi les informations du promoteur du lot 14")
     assert r.intention == "confidentialite"
+
+
+@pytest.mark.parametrize("message,type_,langue", [
+    ("ich verstehe das nicht", "pas_compris", "de"), ("erkläre bitte", "pas_compris", "de"),
+    ("fasse zusammen", "resumer", "de"), ("I don't get it", "pas_compris", "en"),
+    ("açıklar mısın", "pas_compris", "tr"), ("özetler misin", "resumer", "tr"),
+    ("je n'ai rien compris", "pas_compris", "fr"), ("ma fhemtech", "pas_compris", "tn"), ("لم أفهم", "pas_compris", "ar"),
+])
+def test_commandes_dans_chaque_langue(message, type_, langue):
+    c = commandes.detecter(message)
+    assert c and c.type == type_ and c.langue == langue
+
+
+@pytest.mark.parametrize("message", ["explique-moi le COS de Gabès", "résume la procédure d'acquisition",
+                                     "erkläre mir die Zone in Sfax"])
+def test_question_metier_pas_une_commande(message):
+    assert commandes.detecter(message) is None
+
+
+def test_resume_dans_la_langue_de_la_commande(sans_llm):
+    c = Conv()
+    c.dire("Quels documents faut-il pour acheter un lot ?")
+    for message, langue in (("ich verstehe das nicht", "de"), ("fasse zusammen", "de"), ("özetler misin", "tr")):
+        r = c.dire(message)
+        assert r.lang == langue and r.intention.startswith("commande_")
+    assert "Unterlagen" in c.h[3]["content"]  # le résumé allemand reprend la réponse régénérée en allemand
+
+
+@pytest.mark.parametrize("message,langue", [("je veux m'investir", "fr"), ("I want to invest", "en"),
+                                            ("ich möchte investieren", "de"), ("n7eb nestathmer fi tounes", "tn"),
+                                            ("أريد الاستثمار", "ar")])
+def test_investir_conseil_puis_secteur(message, langue):
+    c = Conv()
+    r = c.dire(message)
+    assert r.intention == "qualification_projet" and r.lang == langue and r.message.count("[[CHOIX:") >= 5
+    bouton = r.message.split("[[CHOIX:")[1].split("]]")[0]
+    r2 = c.dire(bouton)  # clic sur le premier secteur proposé
+    assert "[[LOT:" in r2.message

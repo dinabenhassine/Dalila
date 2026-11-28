@@ -38,7 +38,7 @@ MARQUEURS_ARABIZI: dict[str, set[str]] = {
            "inti", "ena", "salam", "na3ref"},
     "dz": {"rani", "rak", "rahi", "wach", "wesh", "bezzaf", "bzaf", "ch7al", "chhal", "ta3", "ntaa", "nta3", "derk", "drok",
            "n7aws", "n7awes", "kayen", "makach", "bessah", "bsah", "hadi", "hadou", "khouya", "nedi", "n9der", "t9edrou",
-           "kifach", "nconnecti", "tswa", "chahadet", "khedamin", "tlbat", "li", "la", "le"},
+           "kifach", "nconnecti", "bghit", "bghina", "tswa", "chahadet", "khedamin", "tlbat", "li", "la", "le"},
     "ly": {"nebi", "nabi", "nbi", "tebi", "shen", "shin", "shino", "halba", "3shan", "3ashan", "zay", "hakki", "gaddesh",
            "tegdro", "tegder", "bkam", "3agariya", "chahadat", "masraf", "sulfa", "shoghol", "noumrou", "m3ahom", "kif",
            "nitwasal", "a9rab", "mante9a", "metr"},
