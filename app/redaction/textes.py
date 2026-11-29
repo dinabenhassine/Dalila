@@ -711,7 +711,7 @@ SECTEURS_NOMS: dict[str, dict[str, str]] = {
     "logistique": {"fr": "logistique et stockage", "en": "logistics and storage", "de": "Logistik und Lager", "tr": "lojistik ve depolama", "ar": "اللوجستيك والخزن", "tn": "اللوجستيك والخزن", "tn_az": "logistique w khazn"},
     "mecanique": {"fr": "mécanique et métallurgie", "en": "mechanics and metalwork", "de": "Mechanik und Metall", "tr": "mekanik ve metal", "ar": "الميكانيك والمعادن", "tn": "الميكانيك والحديد", "tn_az": "mécanique w 7did"},
     "pharmaceutique": {"fr": "pharmaceutique et médical", "en": "pharmaceutical and medical", "de": "Pharma und Medizin", "tr": "ilaç ve tıbbi", "ar": "الأدوية والمستلزمات الطبية", "tn": "الدوا والمستلزمات الطبية", "tn_az": "dwa w mostalzamet 6ebbiya"},
-    "electronique": {"fr": "électronique", "en": "electronics", "de": "Elektronik", "tr": "elektronik", "ar": "الإلكترونيك", "tn": "الإلكترونيك", "tn_az": "électronique"},
+    "electronique": {"fr": "électrique et électronique", "en": "electrical and electronics", "de": "Elektrik und Elektronik", "tr": "elektrik ve elektronik", "ar": "الكهرباء والإلكترونيك", "tn": "الكهرباء والإلكترونيك", "tn_az": "kahraba w électronique"},
     "textile": {"fr": "textile et habillement", "en": "textiles and clothing", "de": "Textil und Bekleidung", "tr": "tekstil ve giyim", "ar": "النسيج والملابس", "tn": "النسيج والحوايج", "tn_az": "nasij w 7wayej"},
     "bois": {"fr": "bois et ameublement", "en": "wood and furniture", "de": "Holz und Möbel", "tr": "ahşap ve mobilya", "ar": "الخشب والأثاث", "tn": "الخشب والموبيليا", "tn_az": "khchab w moubilia"},
     "energie": {"fr": "énergie", "en": "energy", "de": "Energie", "tr": "enerji", "ar": "الطاقة", "tn": "الطاقة", "tn_az": "6a9a"},

@@ -15,12 +15,12 @@ from dataclasses import dataclass
 from app.nlp.normalise import normalise
 
 LANGUES_CIBLES = {
-    "fr": ["francais", "french", "franzosisch", "fransizca", "الفرنسية", "بالفرنسية", "بالفرنساوي", "fransawi", "bel fransawi"],
-    "en": ["anglais", "english", "englisch", "ingilizce", "الانجليزية", "الإنجليزية", "بالانجليزية", "بالانقليزية",
+    "fr": ["francais", "french", "franzosisch", "franzosische", "fransizca", "fransizcaya", "الفرنسية", "بالفرنسية", "بالفرنساوي", "fransawi", "bel fransawi"],
+    "en": ["anglais", "english", "englisch", "englische", "ingilizce", "ingilizceye", "الانجليزية", "الإنجليزية", "بالانجليزية", "بالانقليزية",
            "inglizi", "bel inglizi", "anglizi", "bel anglais"],
-    "ar": ["arabe", "arabic", "arabisch", "arapca", "العربية", "بالعربية", "بالعربي", "3arbi", "bel 3arbi", "arbi"],
-    "de": ["allemand", "german", "deutsch", "almanca", "الألمانية", "الالمانية", "بالألمانية", "almani"],
-    "tr": ["turc", "turkish", "turkisch", "turkce", "التركية", "بالتركية", "turki"],
+    "ar": ["arabe", "arabic", "arabisch", "arabische", "arapca", "arapcaya", "العربية", "بالعربية", "بالعربي", "3arbi", "bel 3arbi", "arbi"],
+    "de": ["allemand", "german", "deutsch", "deutsche", "almanca", "almancaya", "الألمانية", "الالمانية", "بالألمانية", "almani"],
+    "tr": ["turc", "turkish", "turkisch", "turkische", "turkce", "turkceye", "التركية", "بالتركية", "turki"],
     "tn": ["tunisien", "derja", "darija tunisienne", "tunisian", "الدارجة", "بالتونسي", "التونسية", "tounsi", "bel tounsi"],
     "dz": ["algerien", "algerian", "الجزائرية", "dziri", "bel dziri"],
     "ly": ["libyen", "libyan", "الليبية", "libi", "bel libi"],
@@ -43,6 +43,8 @@ _PAR_LANGUE = {
               r"^\s*(explain|explain it|explain please|please explain)\s*[?!.]*\s*$|\bexplain\b.{0,15}\b(again|simpl\w*|better|that|it|more)\b|\bsimpler\b|\bwhat do you mean\b",
         "de": r"\bnicht (ganz |richtig )?verstanden\b|\bversteh\w* (das |es |dich |sie )?nicht\b|\bnicht klar\b|\berklar\w*\b|\beinfacher\b|\bwas meinst du\b|\bwie bitte\b",
         "tr": r"\banlamad\w*\b|\banlamiyorum\b|\banlayamadim\b|\bacikla\w*\b|\bdaha basit\w*\b|\bne demek\b|\bnet degil\b",
+        "dz": r"\bma ?fham\w*\b|\bma ?fhemt?ch\b(?=.*\b(rani|wach)\b)",
+        "ly": r"\bma ?fhim\w*\b|\bmish fahem\b|\bmush fahem\b",
         "tn": r"\bma ?fhem\w*\b|\bma ?fhmt\w*\b|\bfhemtech\b|\bfas+arli\b|\bwadh?ahli\b|\bwad7li\b|\bochro7\w*\b|\bechra7\w*\b|\bmouch wadh\w*\b|"
               r"ما ?فهمتش|ما ?فهمتهاش|فسرلي|وضحلي|اشرحلي",
         "ar": r"لم ا?أ?فهم|لا افهم|لا أفهم|اشرح|وضح|ما فهمت\b|بشكل ابسط|بشكل أبسط|غير واضح",
@@ -52,6 +54,8 @@ _PAR_LANGUE = {
         "en": r"\bsummar\w*\b|\btl ?dr\b|\bin short\b|\bshorter\b|\bin brief\b|\bbriefly\b",
         "de": r"\bzusammenfass\w*\b|\bfass\w* (das |es )?zusammen\b|\bkurz gesagt\b|\bkurzer\b|\bkurzfassung\b|\bin kurze\b",
         "tr": r"\bozet\w*\b|\bkisaca\b|\bkisalt\w*\b",
+        "dz": r"\bkhtasarli\b|\bkhtasar\b(?=.*\b(rani|wach)\b)",
+        "ly": r"\bikhtasar\w*\b|\bkhtasir\w*\b",
         "tn": r"\blakhas\w*\b|\blakhes\w*\b|\bkhtasar\w*\b|\bbel ikhtisar\b|لخصلي|لخّصلي",
         "ar": r"لخص|لخّص|باختصار|اختصر|ملخص",
     },
@@ -60,8 +64,19 @@ _PAR_LANGUE = {
         "en": r"\brepeat\b|\bsay (it|that) again\b|\bonce more\b",
         "de": r"\bwiederhol\w*\b|\bnoch ?mal sagen\b",
         "tr": r"\btekrarla\w*\b|\btekrar soyle\w*\b",
+        "ly": r"\b3idli\b|\b3id\b",
         "tn": r"\b3awed\w*\b|عاودلي|عاود",
-        "ar": r"أعد|اعد|كرر",
+        "ar": r"(^|\s)(أعد|اعد|كرر)(\s|$|ها|لي)",
+    },
+    "effacer": {
+        "fr": r"(efface|supprime|vide|nettoie)\w*\s+(la |l |tout |toute |notre )?(conversation|discussion|historique|chat|tout)|nouvelle conversation",
+        "en": r"\b(clear|delete|reset|erase)\s+(the\s+|this\s+)?(chat|conversation|history)\b|new conversation",
+        "de": r"\blosch\w*\b.{0,12}\b(chat|verlauf|unterhaltung)\b|neue unterhaltung",
+        "tr": r"\bsohbet\w* sil\w*\b|\bgecmisi sil\w*\b|yeni sohbet",
+        "dz": r"\bamsa7\b.{0,6}\bmo7ad\w*",
+        "ly": r"\bimsa7\b.{0,6}\bmo7ad\w*",
+        "tn": r"\bfasakh\b.{0,6}\bmo7ad\w*|\bfasa5\b.{0,6}\bmo7ad\w*|فسخ المحادثة",
+        "ar": r"امسح المحادثة|احذف المحادثة|مسح المحادثة",
     },
     "traduire": {
         "fr": r"\btradui\w*\b|\btraduction\b",
@@ -73,9 +88,6 @@ _PAR_LANGUE = {
     },
 }
 _MOTIFS = {
-    "effacer": r"((efface|supprime|vide|nettoie)\w*\s+(la |l |tout |toute |notre )?(conversation|discussion|historique|chat|tout)|"
-               r"\b(clear|delete|reset)\s+(the\s+)?(chat|conversation|history)\b|\blosche\w*\b.{0,12}\b(chat|verlauf)|"
-               r"sohbeti sil|امسح المحادثة|فسخ المحادثة|fasakh el mo7adtha|amsa7 el mo7adtha|nouvelle conversation)",
     "corriger": r"(\bcorrige[rz]?\b|\bfixe[rz]?\b|\bcorrect\b|\bfix\b|\bkorrigiere\b|\bduzelt\b|صحح|صحّح|sa77a7|sa7a7)",
 }
 _COMPILES = {k: re.compile(v, re.I) for k, v in _MOTIFS.items()}

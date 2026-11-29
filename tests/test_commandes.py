@@ -126,3 +126,17 @@ def test_investir_conseil_puis_secteur(message, langue):
     bouton = r.message.split("[[CHOIX:")[1].split("]]")[0]
     r2 = c.dire(bouton)  # clic sur le premier secteur proposé
     assert "[[LOT:" in r2.message
+
+
+@pytest.mark.parametrize("message,secteur", [
+    ("j'ai un projet agro, propose des lots qui correspondent", "agroalimentaire"),
+    ("j ai un projet agroalimantaire propose moi un lot", "agroalimentaire"),
+    ("j'ai un projet électrique propose moi des lots", "électrique"),
+    ("3andi machrou3 agro, chnowa a7sen lot?", "ghidha2iya"),
+    ("عندي مشروع في الكهرباء، شنوة أحسن مقسم؟", "الكهرباء"),
+    ("Ich habe ein Elektrik-Projekt, welches Grundstück empfehlen Sie?", "Elektrik"),
+])
+def test_recommandation_par_secteur_avec_pourquoi(message, secteur):
+    r = Conv().dire(message)
+    assert r.intention == "qualification_projet" and r.message.count("[[LOT:") >= 3 and secteur in r.message
+    assert "/100" in r.message

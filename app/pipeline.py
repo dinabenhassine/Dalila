@@ -97,7 +97,14 @@ def _executer_commande(req: ChatRequest, historique: list[dict], cmd, t0: float)
         # La langue de la commande décide : « ich verstehe das nicht » → réponse en allemand, même après du français.
         arabe = bool(re.search(r"[\u0600-\u06FF]", req.message))
         script = "arabe" if arabe else ("arabizi" if cmd.langue in ("tn", "dz", "ly", "ar") else "latin")
-        a.detection = Detection("tn" if (cmd.langue == "ar" and script == "arabizi") else cmd.langue, script, 1.0)
+        lang_cmd = "tn" if (cmd.langue == "ar" and script == "arabizi") else cmd.langue
+        if lang_cmd in ("tn", "ar") and lang_prec and lang_prec.lang in ("tn", "dz", "ly") and cmd.langue != "ar" or (
+                lang_cmd == "ar" and lang_prec and lang_prec.lang in ("tn", "dz", "ly") and script == "arabe"):
+            q = commandes.derniere_question(historique)
+            d_q = detecter(q) if q else None
+            lang_cmd = d_q.lang if d_q and d_q.lang in ("tn", "dz", "ly") else lang_prec.lang
+            # « 3awedli », « ma fhemtech » dans une conversation algérienne ou libyenne : dialecte du visiteur
+        a.detection = Detection(lang_cmd, script, 1.0)
     elif lang_prec and len(req.message.split()) <= 3 and not any(detecter(req.message).scores.values()):
         a.detection = lang_prec  # « explique », « résume » : langue de la réponse
     v = variante(a.lang, a.script)

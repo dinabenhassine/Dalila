@@ -151,6 +151,8 @@ def _decider(e: dict, permissif: bool = False) -> str:
         return "merci"
     if "Acte/salutation" in c and len(c) <= 1 and len(e["norm"].split()) <= 4:
         return "salutation"
+    if "Acte/salutation" in c and set(c) <= {"Acte/salutation", "Acte/comment"} and len(e["norm"].split()) <= 7:
+        return "salutation"  # « salam, kif 7alek ? », « bonjour, comment ça va ? »
     if "Acte/qui_es_tu" in c and not [k for k in c if not k.startswith(("Acte/", "Organisme/AFI", "Theme/presentation"))]:
         return "salutation"  # « Hi! who are you? » : Dalila se présente
     if "MarchesPublics" in c and "Lot" not in c and "acquisition" not in services and "enchere" not in services:
@@ -187,7 +189,10 @@ def _decider(e: dict, permissif: bool = False) -> str:
     procedure = {"documents", "etapes", "conditions", "delais"} & set(themes)
     if {"incitations", "fonds_propres"} & set(themes) or ("developpement_regional" in themes and not procedure):
         return "incitations"
-    if {"obligations", "urbanisme", "reseaux", "activites_autorisees"} & set(themes):
+    themes_regl = set(themes)
+    if e["secteur"] and c.get("Theme/reseaux") and c.get("Theme/reseaux") == c.get(e["secteur"]):
+        themes_regl.discard("reseaux")  # « projet dans l'électricité » : le secteur, pas les réseaux de la zone
+    if {"obligations", "urbanisme", "reseaux", "activites_autorisees"} & themes_regl:
         return "reglementation"
     if e["commodite"] and e.get("surface_m2"):
         return "recherche_terrain"  # lots de la bonne taille, près de la commodité demandée

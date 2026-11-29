@@ -28,6 +28,8 @@
 | bonjour, n7eb terrain fi Sousse please | ✅ mélange : langue majoritaire |
 | je cherhce un terain a sfx / ich mochte ein los in bizert kaufen | ✅ fautes comprises |
 
+> **Toutes les fonctions dans les 8 langues** (fr, en, de, tr, ar, derja tunisienne, algérienne, libyenne) : 21 fonctions × 8 langues = 168 cas vérifiés automatiquement par `tests/test_8_langues.py` (recherche, prix, documents, avantages, « je veux investir », recommandation par secteur, contexte, voisins, réservation, étude, confidentialité, refus des détournements, hors sujet, salutation, contact, appels d'offres, résume, explique, traduis, répète, efface). Les phrases sont dans ce fichier : piochez-y pour la démo.
+
 ### Compréhension sémantique et contexte
 | Prompt (à la suite) | Attendu |
 |---|---|

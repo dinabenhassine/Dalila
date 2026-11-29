@@ -31,16 +31,16 @@ PAN_DIALECTE = {"عندي", "عندك", "عندنا", "ماعنديش", "باش"
 POIDS_AR = {"tn": 1.0, "dz": 1.0, "ly": 1.0, "ar": 0.4}
 
 MARQUEURS_ARABIZI: dict[str, set[str]] = {
-    "tn": {"nhb", "ardh", "salem", "slm", "mestir", "3aslema", "3asslema", "aslema", "fhemtech", "mafhemtech", "fhemtch", "fhemt", "3awedli", "fasarli", "fassarli", "wadhahli", "lakhasli", "n7eb", "nheb", "n7ebb", "n7abb", "barcha", "barsha", "chnowa", "chnoua", "chnia", "chnya", "9addech", "9adech",
+    "tn": {"nhb", "salem", "slm", "mestir", "3aslema", "3asslema", "aslema", "fhemtech", "mafhemtech", "fhemtch", "fhemt", "3awedli", "fasarli", "fassarli", "wadhahli", "lakhasli", "n7eb", "nheb", "n7ebb", "n7abb", "barcha", "barsha", "chnowa", "chnoua", "chnia", "chnya", "9addech", "9adech",
            "bkadech", "tawa", "taw", "mte3", "mte3i", "mta3", "mta3i", "bech", "kifech", "kifeh", "yesser", "fama", "famma",
            "3lech", "mouch", "moch", "zeda", "5atr", "khatr", "aslema", "tnajem", "tnajmou", "nejem", "nnajem", "ta3tiwni",
-           "chhedet", "tetkallef", "wadh3iya", "bel", "lel", "3al", "khaddema", "khedma", "nitassel", "a9reb", "chkoun", "enti",
-           "inti", "ena", "salam", "na3ref"},
+           "chhedet", "tetkallef", "wadh3iya", "bel", "lel", "3al", "khaddema", "khedma", "nitassel", "a9reb", "enti",
+           "inti", "ena", "na3ref"},
     "dz": {"rani", "rak", "rahi", "wach", "wesh", "bezzaf", "bzaf", "ch7al", "chhal", "ta3", "ntaa", "nta3", "derk", "drok",
            "n7aws", "n7awes", "kayen", "makach", "bessah", "bsah", "hadi", "hadou", "khouya", "nedi", "n9der", "t9edrou",
-           "kifach", "nconnecti", "bghit", "bghina", "tswa", "chahadet", "khedamin", "tlbat", "li", "la", "le"},
+           "kifach", "nconnecti", "bghit", "bghina", "7ab", "moul", "ta3ek", "ta3i", "ta3kom", "fhamtch", "ma fhamtch", "ghedwa", "ntwasel", "werili", "tswa", "chahadet", "khedamin", "tlbat", "li", "la", "le"},
     "ly": {"nebi", "nabi", "nbi", "tebi", "shen", "shin", "shino", "halba", "3shan", "3ashan", "zay", "hakki", "gaddesh",
-           "tegdro", "tegder", "bkam", "3agariya", "chahadat", "masraf", "sulfa", "shoghol", "noumrou", "m3ahom", "kif",
+           "tegdro", "tegder", "mta3", "shkoun", "akhbarek", "mol", "fhimtish", "ikhtasarli", "3idli", "imsa7", "ta3limat", "bi", "7alek", "bkam", "3agariya", "chahadat", "masraf", "sulfa", "shoghol", "noumrou", "m3ahom", "kif",
            "nitwasal", "a9rab", "mante9a", "metr"},
 }
 
@@ -51,7 +51,7 @@ STOPWORDS: dict[str, set[str]] = {
     "en": {"hello", "hi", "hey", "thanks", "thank", "please", "morning", "evening", "good",
            "the", "a", "an", "of", "to", "in", "for", "is", "are", "i", "m", "my", "what", "which", "how", "can", "you",
            "do", "does", "with", "near", "and", "looking", "have", "much", "closest", "me", "issue", "it", "need", "want"},
-    "de": {"der", "die", "das", "ein", "eine", "einen", "ich", "ist", "und", "fur", "mit", "nach", "wie", "welche",
+    "de": {"in", "der", "die", "das", "ein", "eine", "einen", "ich", "ist", "und", "fur", "mit", "nach", "wie", "welche",
            "welcher", "kann", "von", "zu", "im", "am", "mein", "meine", "meinen", "suche", "habe", "viel", "kostet",
            "liegt", "einem", "uber", "sie", "konnen", "mir", "gibt", "es", "sind", "des", "dem", "den", "bei", "nahe",
            "hallo", "danke", "grundstuck", "grundstucke", "freie", "mochte", "gibt es", "welches", "wo", "bitte", "auch"},
